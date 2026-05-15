@@ -39,25 +39,18 @@ export async function generateAvatar(
   const prompt = `A 3D rendered headshot of a ${personDescription}.${extras} The person is smiling warmly at the camera. Soft studio lighting, solid teal background color. Rendered in a warm, approachable 3D animation style similar to Disney or DreamWorks characters with smooth skin and expressive eyes. The image must contain absolutely nothing else — no color palette, no Farbpalette, no swatches, no color dots, no text, no icons, no shapes, no decorative elements, no borders, no frames, no UI anywhere in the image. Just the person on the plain background, nothing else.`;
 
   const response = await getOpenAI().images.generate({
-    model: 'dall-e-3',
+    model: 'gpt-image-1',
     prompt,
     size: '1024x1024',
-    quality: 'standard',
+    quality: 'high',
     n: 1,
   }, { timeout: await getSetting('avatar_timeout', 60) * 1000 });
 
-  const imageUrl = response.data?.[0]?.url;
-  if (!imageUrl) {
-    throw new Error('DALL-E returned no image URL');
+  const b64 = response.data?.[0]?.b64_json;
+  if (!b64) {
+    throw new Error('gpt-image-1 returned no image data');
   }
-
-  const dlTimeout = await getSetting('avatar_download_timeout', 30) * 1000;
-  const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(dlTimeout) });
-  if (!imageResponse.ok) {
-    throw new Error(`Failed to download avatar image: ${imageResponse.status}`);
-  }
-  const arrayBuffer = await imageResponse.arrayBuffer();
-  const imageBuffer = Buffer.from(arrayBuffer);
+  const imageBuffer = Buffer.from(b64, 'base64');
 
   return { prompt, imageBuffer };
 }
