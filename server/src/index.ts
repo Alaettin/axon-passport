@@ -45,6 +45,8 @@ app.get('/api/health', (_req, res) => {
 
 // Static file serving for uploaded storage files (no auth — loaded via <img> tags)
 app.use('/api/storage', express.static('/data/storage'));
+// Fehlende Datei: 404. Sonst faellt die Anfrage zu requireAuth durch und liefert 401.
+app.use('/api/storage', (_req, res) => { res.status(404).end(); });
 
 // Connector API (no auth, public for external systems)
 app.use(apiRouter);

@@ -5,6 +5,7 @@ import {
 import { Auswahlliste } from '../../bausteine/auswahl';
 import { Blaetterleiste, useBlaettern } from '../../bausteine/blaettern';
 import { Rueckfrage } from '../../bausteine/dialog';
+import { Symbolknopf, Symbolreihe } from '../../bausteine/symbole';
 import { api } from '../../services/api';
 import type { Visitor, VisitorFull, Document, Contact } from '../../types';
 
@@ -330,7 +331,7 @@ export default function AdminVisitors() {
                 <Kopfzelle>Firma</Kopfzelle>
                 <Kopfzelle>E-Mail</Kopfzelle>
                 <Kopfzelle>Erfasst</Kopfzelle>
-                <Kopfzelle className="text-right"><span className="sr-only">Aktionen</span></Kopfzelle>
+                <Kopfzelle className="text-right sm:w-px"><span className="sr-only">Aktionen</span></Kopfzelle>
               </tr>
             </thead>
             <tbody className="max-sm:block">
@@ -357,9 +358,9 @@ export default function AdminVisitors() {
                     {v.created_at ? new Date(v.created_at).toLocaleDateString('de-DE') : '–'}
                   </Zelle>
                   <Zelle className="text-right">
-                    <Knopf art="still" className="h-8 px-3 text-[13px]" onClick={() => openDetail(v.id)}>
-                      Öffnen
-                    </Knopf>
+                    <Symbolreihe>
+                      <Symbolknopf symbol="oeffnen" beschriftung="Öffnen" onClick={() => openDetail(v.id)} />
+                    </Symbolreihe>
                   </Zelle>
                 </Reihe>
               ))}

@@ -3,6 +3,7 @@ import {
   Eingabe, Feld, Fehlerhinweis, Flaeche, Knopf, Kopfzelle, Markierung, Monowert, Reihe, Tabellenflaeche, Ueberschrift, Zelle, Zustand,
 } from '../bausteine/basis';
 import { Rueckfrage, Schaufenster } from '../bausteine/dialog';
+import { Symbolknopf, Symbolreihe } from '../bausteine/symbole';
 import { api } from '../services/api';
 import type { AppUser } from '../types';
 
@@ -105,7 +106,7 @@ export default function Nutzer() {
                 <Kopfzelle>E-Mail</Kopfzelle>
                 <Kopfzelle>Status</Kopfzelle>
                 <Kopfzelle>Letzte Anmeldung</Kopfzelle>
-                <Kopfzelle className="text-right"><span className="sr-only">Aktionen</span></Kopfzelle>
+                <Kopfzelle className="text-right sm:w-px"><span className="sr-only">Aktionen</span></Kopfzelle>
               </tr>
             </thead>
             <tbody className="max-sm:block">
@@ -125,19 +126,16 @@ export default function Nutzer() {
                       {u.last_login_at ? new Date(`${u.last_login_at.replace(' ', 'T')}Z`).toLocaleString('de-DE') : 'Noch nie'}
                     </Zelle>
                     <Zelle className="text-right">
-                      <span className="flex flex-wrap justify-end gap-2">
-                        <Knopf art="still" className="h-8 px-3 text-[13px]" onClick={() => setUmbenennen(u)}>Umbenennen</Knopf>
-                        <Knopf art="still" className="h-8 px-3 text-[13px]" onClick={() => setPasswortFuer(u)}>Passwort</Knopf>
-                        {u.active ? (
-                          <Knopf art="still" className="h-8 px-3 text-[13px]" onClick={() => setDeaktivieren(u)}>Deaktivieren</Knopf>
-                        ) : (
-                          <Knopf art="still" className="h-8 px-3 text-[13px]" disabled={laeuft}
-                            onClick={() => ausfuehren(() => api.setUserActive(u.id, true))}>Aktivieren</Knopf>
-                        )}
-                        <Knopf art="still" className="h-8 px-3 text-[13px]" disabled={ich}
-                          title={ich ? 'Das eigene Konto kann nicht gelöscht werden' : undefined}
-                          onClick={() => setLoeschen(u)}>Löschen</Knopf>
-                      </span>
+                      <Symbolreihe>
+                        <Symbolknopf symbol="umbenennen" beschriftung="Umbenennen" onClick={() => setUmbenennen(u)} />
+                        <Symbolknopf symbol="passwort" beschriftung="Passwort" onClick={() => setPasswortFuer(u)} />
+                        {u.active
+                          ? <Symbolknopf symbol="deaktivieren" beschriftung="Deaktivieren" onClick={() => setDeaktivieren(u)} />
+                          : <Symbolknopf symbol="aktivieren" beschriftung="Aktivieren" disabled={laeuft}
+                              onClick={() => ausfuehren(() => api.setUserActive(u.id, true))} />}
+                        <Symbolknopf symbol="loeschen" beschriftung="Löschen" gefahr disabled={ich}
+                          grund="Das eigene Konto kann nicht gelöscht werden" onClick={() => setLoeschen(u)} />
+                      </Symbolreihe>
                     </Zelle>
                   </Reihe>
                 );

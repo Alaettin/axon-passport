@@ -3,6 +3,7 @@ import {
   Eingabe, Fehlerhinweis, Flaeche, Knopf, Kopfzelle, Markierung, Reihe, Tabellenflaeche, Ueberschrift, Zelle, Zustand,
 } from '../../bausteine/basis';
 import { Rueckfrage } from '../../bausteine/dialog';
+import { Symbolknopf, Symbolreihe } from '../../bausteine/symbole';
 import { api } from '../../services/api';
 import type { Contact } from '../../types';
 
@@ -143,7 +144,7 @@ export default function AdminContacts() {
                 <Kopfzelle>Firma und Rolle</Kopfzelle>
                 <Kopfzelle>E-Mail</Kopfzelle>
                 <Kopfzelle>Status</Kopfzelle>
-                <Kopfzelle className="text-right"><span className="sr-only">Aktionen</span></Kopfzelle>
+                <Kopfzelle className="text-right sm:w-px"><span className="sr-only">Aktionen</span></Kopfzelle>
               </tr>
             </thead>
             <tbody className="max-sm:block">
@@ -162,17 +163,15 @@ export default function AdminContacts() {
                     {contact.active ? <Markierung text="Aktiv" /> : <Markierung text="Inaktiv" farbe="var(--color-text-hinweis)" />}
                   </Zelle>
                   <Zelle className="text-right">
-                    <span className="flex flex-wrap justify-end gap-2">
-                      <Knopf art="still" className="h-8 px-3 text-[13px]" onClick={() => editingId === contact.id ? resetForm() : startEdit(contact)}>
-                        {editingId === contact.id ? 'Schließen' : 'Bearbeiten'}
-                      </Knopf>
-                      <Knopf art="still" className="h-8 px-3 text-[13px]" onClick={() => handleToggleActive(contact)}>
-                        {contact.active ? 'Deaktivieren' : 'Aktivieren'}
-                      </Knopf>
-                      <Knopf art="still" className="h-8 px-3 text-[13px]" onClick={() => setDeleteTarget(contact)}>
-                        Löschen
-                      </Knopf>
-                    </span>
+                    <Symbolreihe>
+                      {editingId === contact.id
+                        ? <Symbolknopf symbol="schliessen" beschriftung="Schließen" onClick={resetForm} />
+                        : <Symbolknopf symbol="bearbeiten" beschriftung="Bearbeiten" onClick={() => startEdit(contact)} />}
+                      {contact.active
+                        ? <Symbolknopf symbol="deaktivieren" beschriftung="Deaktivieren" onClick={() => handleToggleActive(contact)} />
+                        : <Symbolknopf symbol="aktivieren" beschriftung="Aktivieren" onClick={() => handleToggleActive(contact)} />}
+                      <Symbolknopf symbol="loeschen" beschriftung="Löschen" gefahr onClick={() => setDeleteTarget(contact)} />
+                    </Symbolreihe>
                   </Zelle>
                 </Reihe>
               ))}
