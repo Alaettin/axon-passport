@@ -9,6 +9,8 @@ import { authRouter, requireAuth } from './middleware/auth.js';
 import captureRouter from './routes/capture.js';
 import adminRouter from './routes/admin.js';
 import apiRouter from './routes/api.js';
+import usersRouter from './routes/users.js';
+import { legeStartAdminAn } from './services/users.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -27,6 +29,7 @@ for (const dir of storageDirs) {
 
 // Initialize database
 await getDb();
+await legeStartAdminAn();
 
 const app = express();
 
@@ -57,6 +60,9 @@ app.use(captureRouter);
 
 // Admin routes
 app.use(adminRouter);
+
+// Backoffice-Nutzer
+app.use(usersRouter);
 
 // In production, serve the built client
 const clientDist = path.resolve(__dirname, '../../client/dist');

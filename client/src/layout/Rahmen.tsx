@@ -21,6 +21,7 @@ const REITER: Reiter[] = [
   { pfad: '/besucher', text: 'Besucher' },
   { pfad: '/dokumente', text: 'Dokumente' },
   { pfad: '/kontakte', text: 'Kontakte' },
+  { pfad: '/nutzer', text: 'Nutzer' },
   { pfad: '/einstellungen', text: 'Einstellungen' },
   // Nicht `/api`: dort haengt serverseitig `requireAuth`, ein Neuladen lieferte JSON.
   { pfad: '/api-docs', text: 'API' },
@@ -45,6 +46,7 @@ export default function Rahmen() {
     }
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
+    localStorage.removeItem('auth_user_id');
     navigate('/login', { replace: true });
   }
 

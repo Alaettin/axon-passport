@@ -67,3 +67,12 @@ export interface VisitorFull extends Visitor {
   documents: Document[];
   contacts: Contact[];
 }
+
+export interface AppUser {
+  id: string;
+  name: string;
+  email: string;
+  active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+}

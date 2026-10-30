@@ -8,7 +8,7 @@ const MASSE = {
   anmeldung: 'w-[84px]',
 } as const;
 
-export const APP_NAME = 'Neoception Passport';
+export const APP_NAME = 'Passport';
 
 export function AxonLogo({ art, className }: { art: keyof typeof MASSE; className?: string }) {
   return <img src={axon} alt="Neoception AXON" className={cn('block h-auto', MASSE[art], className)} />;

@@ -1,4 +1,4 @@
-import type { Visitor, Document, Contact, AvatarOption, OcrResult, VisitorFull } from '../types';
+import type { Visitor, Document, Contact, AvatarOption, OcrResult, VisitorFull, AppUser } from '../types';
 
 function getAuthHeaders(): Record<string, string> {
   const token = localStorage.getItem('auth_token');
@@ -16,14 +16,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   if (res.status === 401) {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
+    localStorage.removeItem('auth_user_id');
     window.location.href = '/login';
     throw new Error('Sitzung abgelaufen');
   }
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(text || `API error: ${res.status}`);
+    // Der Server meldet { error: "..." }; die Meldung selbst ist fuer die Anzeige gedacht.
+    let meldung = text;
+    try { meldung = JSON.parse(text).error ?? text; } catch {}
+    throw new Error(meldung || `API error: ${res.status}`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json();
 }
 
@@ -145,6 +150,46 @@ export const api = {
   },
   adminDeleteVisitor(id: string) {
     return request<{ success: boolean }>(`/admin/visitors/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  getUsers() {
+    return request<{ users: AppUser[] }>('/users');
+  },
+
+  createUser(data: { name: string; email: string }) {
+    return request<AppUser & { startpasswort: string }>('/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  },
+
+  renameUser(id: string, name: string) {
+    return request<AppUser>(`/users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+  },
+
+  setUserPassword(id: string, passwort?: string) {
+    return request<{ startpasswort: string }>(`/users/${encodeURIComponent(id)}/passwort`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passwort }),
+    });
+  },
+
+  setUserActive(id: string, aktiv: boolean) {
+    return request<AppUser>(`/users/${encodeURIComponent(id)}/aktiv`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aktiv }),
+    });
+  },
+
+  deleteUser(id: string) {
+    return request<void>(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
   adminGetSettings() {

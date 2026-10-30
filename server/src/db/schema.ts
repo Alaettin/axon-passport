@@ -81,6 +81,19 @@ export function initializeDatabase(db: Database): void {
     )
   `);
 
+  // Backoffice-Nutzer. Alle sind Admins, eine Rollenspalte gibt es deshalb nicht.
+  db.run(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at DATETIME DEFAULT (datetime('now')),
+      last_login_at DATETIME
+    )
+  `);
+
   db.run(`
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,

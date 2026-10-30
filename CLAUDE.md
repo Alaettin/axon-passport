@@ -1,4 +1,4 @@
-# NeoPass — Digitaler Messe-Pass
+# Passport (messeapp), Digitaler Messe-Pass
 
 ## Projekt
 
@@ -22,6 +22,7 @@ Mobile Web-App zur Erfassung von Besucherdaten auf Messen (Neoception). 4-Schrit
 - **Kein API-Versionsprefix:** `/api/visitors` nicht `/api/v1/visitors`
 - **Design:** wie die NAMUR-App (nhv2026): Tokens in `client/src/styles/tokens.css`, Bausteine in `client/src/bausteine/` (Raleway, eckige Flaechen, runde Knoepfe). Neue Seiten nur mit diesen Bausteinen bauen
 - **Mobile-first:** 48px Touch Targets, viewport-optimiert
+- **Backoffice-Nutzer:** Tabelle `users`, nur Admins, Anmeldung per E-Mail, scrypt (`server/src/auth/passwort.ts`). Erster Admin aus `ADMIN_EMAIL`/`ADMIN_PASSWORD`, nur bei leerer Tabelle
 - **NEVER push** ohne expliziten User-Befehl
 
 ## Projektstruktur
@@ -33,7 +34,7 @@ messeapp/
     layout/Rahmen.tsx    # Kopfzeile mit Reitern
     components/steps/    # Schritte der Erfassung
     components/admin/    # Seiten Besucher, Dokumente, Kontakte, Einstellungen
-    pages/               # Capture, Login, ApiDocs
+    pages/               # Capture, Login, Nutzer, ApiDocs
     services/            # API-Client, OpenAI-Calls
     hooks/               # Custom Hooks
     types/               # TypeScript Interfaces

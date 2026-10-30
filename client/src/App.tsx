@@ -7,6 +7,7 @@ import AdminVisitors from './components/admin/AdminVisitors';
 import AdminDocuments from './components/admin/AdminDocuments';
 import AdminContacts from './components/admin/AdminContacts';
 import AdminSettings from './components/admin/AdminSettings';
+import Nutzer from './pages/Nutzer';
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const token = localStorage.getItem('auth_token');
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/besucher" element={<AdminVisitors />} />
         <Route path="/dokumente" element={<AdminDocuments />} />
         <Route path="/kontakte" element={<AdminContacts />} />
+        <Route path="/nutzer" element={<Nutzer />} />
         <Route path="/einstellungen" element={<AdminSettings />} />
         <Route path="/api-docs" element={<ApiDocs />} />
         {/* Alte Adresse des Backoffice, fuer Lesezeichen. */}

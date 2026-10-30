@@ -5,7 +5,7 @@ import { AxonLogo, APP_NAME } from '../bausteine/logos';
 import keyvisual from '../assets/keyvisual.webp';
 
 export default function Login() {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -20,7 +20,7 @@ export default function Login() {
       const res = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ email, password }),
       });
 
       if (!res.ok) {
@@ -31,7 +31,8 @@ export default function Login() {
 
       const data = await res.json();
       localStorage.setItem('auth_token', data.token);
-      localStorage.setItem('auth_user', data.username);
+      localStorage.setItem('auth_user', data.name);
+      localStorage.setItem('auth_user_id', data.id);
       navigate('/', { replace: true });
     } catch {
       setError('Verbindungsfehler. Bitte erneut versuchen.');
@@ -61,10 +62,11 @@ export default function Login() {
 
         <form className="flex flex-col gap-4.5" onSubmit={handleSubmit}>
           <label className="flex flex-col gap-2 text-[13px] font-semibold">
-            Benutzername
+            E-Mail
             <Feld
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               autoFocus
               autoComplete="username"
             />
@@ -78,7 +80,7 @@ export default function Login() {
               autoComplete="current-password"
             />
           </label>
-          <Knopf type="submit" className="mt-1.5 h-12 text-base" laedt={loading} disabled={!username || !password}>
+          <Knopf type="submit" className="mt-1.5 h-12 text-base" laedt={loading} disabled={!email || !password}>
             {loading ? 'Wird geprüft …' : 'Anmelden'}
           </Knopf>
         </form>
