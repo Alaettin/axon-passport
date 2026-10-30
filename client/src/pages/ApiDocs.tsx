@@ -63,7 +63,7 @@ const ENDPOINTS: Endpoint[] = [
     method: 'GET',
     path: '/Product/{itemId}/hierarchy',
     summary: 'Hierarchie eines Besuchers',
-    description: 'Die Ebene des Besuchers, immer aus /Product/hierarchy/levels.',
+    description: 'Ebene 1: „Asset“, oder „AxonCommunity“, wenn es beim Besucher angehakt ist.',
     responseExample: '[\n  { "level": 1, "name": "Asset" }\n]',
     errorExample: { status: '404', body: RESULT_404 },
     paramInput: true,

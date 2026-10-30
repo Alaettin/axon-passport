@@ -14,6 +14,12 @@ function resultToObjects(result: { columns: string[]; values: unknown[][] }[]): 
   return values.map(row => Object.fromEntries(columns.map((col, i) => [col, row[i]])));
 }
 
+// Schalter als '1'/'0'. Der Client sendet Text, und '0' ist in JS wahr, also ausdruecklich pruefen.
+function flag(value: unknown, fallback: boolean): '1' | '0' {
+  if (value === undefined || value === null) return fallback ? '1' : '0';
+  return value === true || value === 1 || value === '1' ? '1' : '0';
+}
+
 // ── DOCUMENTS ──
 
 router.get('/api/admin/documents', async (_req, res) => {
@@ -219,20 +225,21 @@ router.get('/api/admin/visitors', async (req, res) => {
 
 router.put('/api/admin/visitors/:id', async (req, res) => {
   try {
-    const { name, company, position, address, email, phone, website, notes, weather_enabled, news_enabled } = req.body;
+    const { name, company, position, address, email, phone, website, notes, weather_enabled, news_enabled, axon_community } = req.body;
 
     const visitor = await withDb((db) => {
       db.run(
         `UPDATE visitors SET
           name = ?, company = ?, position = ?, address = ?,
           email = ?, phone = ?, website = ?, notes = ?,
-          weather_enabled = ?, news_enabled = ?,
+          weather_enabled = ?, news_enabled = ?, axon_community = ?,
           updated_at = datetime('now')
         WHERE id = ?`,
         [name ?? null, company ?? null, position ?? null, address ?? null,
          email ?? null, phone ?? null, website ?? null, notes ?? null,
-         weather_enabled !== undefined ? (weather_enabled ? '1' : '0') : '1',
-         news_enabled !== undefined ? (news_enabled ? '1' : '0') : '1',
+         flag(weather_enabled, true),
+         flag(news_enabled, true),
+         flag(axon_community, false),
          req.params.id]
       );
       return resultToObjects(db.exec('SELECT * FROM visitors WHERE id = ?', [req.params.id]))[0];

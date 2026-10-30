@@ -108,6 +108,7 @@ export function initializeDatabase(db: Database): void {
     ['contacts', 'notes'],
     ['visitors', 'weather_enabled'],
     ['visitors', 'news_enabled'],
+    ['visitors', 'axon_community'],
   ];
   for (const [table, column] of migrations) {
     try {

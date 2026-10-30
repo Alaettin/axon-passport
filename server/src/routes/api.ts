@@ -160,11 +160,13 @@ router.get(`${API_BASE}/model`, async (_req, res) => {
 router.get(`${API_BASE}/Product/:itemId/hierarchy`, async (req, res) => {
   try {
     const db = await getDb();
-    const result = db.exec('SELECT id FROM visitors WHERE id = ?', [req.params.itemId]);
+    const result = db.exec('SELECT axon_community FROM visitors WHERE id = ?', [req.params.itemId]);
     if (result.length === 0 || result[0].values.length === 0) {
       return fail(res, 404, 'Asset not found', 'NOT_FOUND');
     }
-    res.json([{ level: 1, name: 'Asset' }]);
+    // Knotenname auf Ebene 1: Standard "Asset", je Besucher umstellbar in der Detailansicht.
+    const community = result[0].values[0][0] === '1';
+    res.json([{ level: 1, name: community ? 'AxonCommunity' : 'Asset' }]);
   } catch (err) {
     fail(res, 500, 'Internal server error', 'INTERNAL', err);
   }

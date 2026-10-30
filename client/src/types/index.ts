@@ -13,6 +13,7 @@ export interface Visitor {
   notes: string | null;
   weather_enabled: string | number | null;
   news_enabled: string | number | null;
+  axon_community: string | number | null;
   created_at: string;
   updated_at: string;
 }
