@@ -5,7 +5,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { getDb } from './db/index.js';
-import { authRouter, requireAuth } from './middleware/auth.js';
+import { authRouter, requireAuth, connectorAuthEnabled } from './middleware/auth.js';
 import captureRouter from './routes/capture.js';
 import adminRouter from './routes/admin.js';
 import apiRouter from './routes/api.js';
@@ -31,7 +31,8 @@ await getDb();
 const app = express();
 
 app.use(cors());
-app.use(express.json({ limit: '5mb' }));
+// strict: false: Connector spec allows a literal `null` request body
+app.use(express.json({ limit: '5mb', strict: false }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
 // Health check (no auth)
@@ -42,7 +43,7 @@ app.get('/api/health', (_req, res) => {
 // Static file serving for uploaded storage files (no auth — loaded via <img> tags)
 app.use('/api/storage', express.static('/data/storage'));
 
-// Connector API (no auth — public for external systems)
+// Connector API (Basic Auth via CONNECTOR_USER/CONNECTOR_PASSWORD, /health anonymous)
 app.use(apiRouter);
 
 // Auth routes (login, logout, me — no auth required)
@@ -82,4 +83,7 @@ process.on('unhandledRejection', (reason) => {
 
 app.listen(PORT, () => {
   console.log(`NeoPass server running on port ${PORT}`);
+  if (!connectorAuthEnabled()) {
+    console.warn('WARNUNG: CONNECTOR_USER/CONNECTOR_PASSWORD nicht gesetzt, Connector-API ohne Anmeldung erreichbar');
+  }
 });

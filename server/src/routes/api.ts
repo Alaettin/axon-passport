@@ -1,18 +1,73 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { getDb } from '../db/index.js';
+import { requireConnectorAuth } from '../middleware/auth.js';
 import { getWeatherForAddress, extractCity } from '../services/weather.js';
 import { getNewsForCity } from '../services/news.js';
 
 const router = Router();
 const API_BASE = '/api/connector';
+const SPEC_VERSION = '1.0.0';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const APP_VERSION: string = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8'),
+).version;
 
 function resultToObjects(result: { columns: string[]; values: unknown[][] }[]): Record<string, unknown>[] {
   if (result.length === 0) return [];
   const { columns, values } = result[0];
   return values.map(row => Object.fromEntries(columns.map((col, i) => [col, row[i]])));
 }
+
+// Error response as spec `Result`
+function fail(res: Response, status: number, text: string, code: string, err?: unknown): void {
+  const correlationId = crypto.randomUUID();
+  if (err) console.error(`API ${code} [${correlationId}]:`, err);
+  res.status(status).json({
+    messages: [{ messageType: 'Error', text, code, correlationId, timestamp: new Date().toISOString() }],
+  });
+}
+
+// Spec: filename only [A-Za-z0-9_-], extension is derived from mimeType
+function safeFilename(name: string): string {
+  const base = name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  return (base || 'document').slice(0, 100);
+}
+
+function mimeFor(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  return ext === '.pdf' ? 'application/pdf'
+    : ext === '.docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    : ext === '.xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    : 'application/octet-stream';
+}
+
+const ASSIGNED_DOCS_SQL = `SELECT d.id, d.name, d.category, d.file_path FROM documents d
+  JOIN visitor_documents vd ON d.id = vd.document_id
+  WHERE vd.visitor_id = ? ORDER BY d.sort_order, d.name`;
+
+// 0. GET /health: anonym, 200 wenn die DB erreichbar ist
+router.get(`${API_BASE}/health`, async (_req, res) => {
+  try {
+    const db = await getDb();
+    db.exec('SELECT 1');
+    res.status(200).end();
+  } catch (err) {
+    fail(res, 500, 'Database unavailable', 'DB_UNAVAILABLE', err);
+  }
+});
+
+// Alle weiteren Connector-Routen nur mit Basic Auth (falls konfiguriert)
+router.use(API_BASE, requireConnectorAuth);
+
+// 0b. GET /versions
+router.get(`${API_BASE}/versions`, (_req, res) => {
+  res.json({ spec: { version: SPEC_VERSION }, application: { version: APP_VERSION } });
+});
 
 // 1. GET /Product/ids — Alle Besucher-Identifier
 router.get(`${API_BASE}/Product/ids`, async (_req, res) => {
@@ -22,8 +77,7 @@ router.get(`${API_BASE}/Product/ids`, async (_req, res) => {
     const ids = result.length > 0 ? result[0].values.map(r => r[0]) : [];
     res.json(ids);
   } catch (err) {
-    console.error('API Product/ids error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    fail(res, 500, 'Internal server error', 'INTERNAL', err);
   }
 });
 
@@ -102,23 +156,21 @@ router.get(`${API_BASE}/model`, async (_req, res) => {
 
     res.json(model);
   } catch (err) {
-    console.error('API model error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    fail(res, 500, 'Internal server error', 'INTERNAL', err);
   }
 });
 
-// 5. GET /Product/{itemId}/hierarchy — Wert "Avatar"
+// 5. GET /Product/{itemId}/hierarchy: Level aus /Product/hierarchy/levels
 router.get(`${API_BASE}/Product/:itemId/hierarchy`, async (req, res) => {
   try {
     const db = await getDb();
     const result = db.exec('SELECT id FROM visitors WHERE id = ?', [req.params.itemId]);
     if (result.length === 0 || result[0].values.length === 0) {
-      return res.status(404).json({ error: 'Asset not found' });
+      return fail(res, 404, 'Asset not found', 'NOT_FOUND');
     }
-    res.json([{ level: 1, name: 'Avatar' }]);
+    res.json([{ level: 1, name: 'Asset' }]);
   } catch (err) {
-    console.error('API Product hierarchy error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    fail(res, 500, 'Internal server error', 'INTERNAL', err);
   }
 });
 
@@ -131,7 +183,7 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
     // Check visitor exists
     const visitorResult = db.exec('SELECT * FROM visitors WHERE id = ?', [itemId]);
     if (visitorResult.length === 0 || visitorResult[0].values.length === 0) {
-      return res.status(404).json({ error: 'Asset not found' });
+      return fail(res, 404, 'Asset not found', 'NOT_FOUND');
     }
     const visitor = resultToObjects(visitorResult)[0];
 
@@ -158,13 +210,13 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
       needsResolve: boolean;
     }[] = [];
 
-    function addProp(id: string, value: string | null, opts?: { mimeType?: string; filename?: string; needsResolve?: boolean }) {
+    function addProp(id: string, value: string | null, opts?: { mimeType?: string; filename?: string; needsResolve?: boolean; language?: string }) {
       if (filterActive && !requestedIds.has(id)) return;
       if (value === null || value === undefined) return;
       properties.push({
         propertyId: id,
         value: String(value),
-        valueLanguage: 'en',
+        valueLanguage: opts?.language ?? 'en',
         ...(opts?.mimeType && { mimeType: opts.mimeType }),
         ...(opts?.filename && { filename: opts.filename }),
         needsResolve: opts?.needsResolve ?? false,
@@ -196,22 +248,17 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
       addProp('business_card', b64, { mimeType: 'image/jpeg', filename: 'business_card', needsResolve: false });
     }
 
-    // Assigned documents (file + metadata) — numbered from 1
-    const assignedDocs = resultToObjects(db.exec(
-      `SELECT d.id, d.name, d.category, d.file_path FROM documents d
-       JOIN visitor_documents vd ON d.id = vd.document_id
-       WHERE vd.visitor_id = ?`, [itemId]
-    ));
+    // Assigned documents (file as ticket + metadata), numbered from 1
+    const assignedDocs = resultToObjects(db.exec(ASSIGNED_DOCS_SQL, [itemId]));
     for (let i = 0; i < assignedDocs.length; i++) {
       const doc = assignedDocs[i];
       const n = i + 1;
       const prefix = `document_${n}`;
-      const ext = path.extname(doc.file_path as string).toLowerCase();
-      const mime = ext === '.pdf' ? 'application/pdf'
-        : ext === '.docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        : ext === '.xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        : 'application/octet-stream';
-      addProp(`${prefix}_file`, `doc_${n}`, { mimeType: mime, filename: doc.name as string, needsResolve: true });
+      addProp(`${prefix}_file`, `doc_${n}`, {
+        mimeType: mimeFor(doc.file_path as string),
+        filename: safeFilename(doc.name as string),
+        needsResolve: true,
+      });
       addProp(`${prefix}_name`, doc.name as string | null);
       addProp(`${prefix}_category`, doc.category as string | null);
     }
@@ -243,7 +290,7 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
         const weather = await getWeatherForAddress(visitor.address as string);
         if (weather) {
           addProp('weather_temperature', weather.temperature);
-          addProp('weather_description', weather.description);
+          addProp('weather_description', weather.description, { language: 'de' });
           addProp('weather_description_en', weather.description_en);
           addProp('weather_humidity', weather.humidity);
           addProp('weather_wind', weather.wind);
@@ -276,12 +323,11 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
 
     res.json(properties);
   } catch (err) {
-    console.error('API Product values error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    fail(res, 500, 'Internal server error', 'INTERNAL', err);
   }
 });
 
-// 7. POST /Product/{itemId}/documents — Dateien als Base64
+// 7. POST /Product/{itemId}/documents: Tickets (doc_N) als Base64 einlösen
 router.post(`${API_BASE}/Product/:itemId/documents`, async (req, res) => {
   try {
     const db = await getDb();
@@ -290,7 +336,7 @@ router.post(`${API_BASE}/Product/:itemId/documents`, async (req, res) => {
     // Check visitor exists
     const visitorResult = db.exec('SELECT id FROM visitors WHERE id = ?', [itemId]);
     if (visitorResult.length === 0 || visitorResult[0].values.length === 0) {
-      return res.status(404).json({ error: 'Asset not found' });
+      return fail(res, 404, 'Asset not found', 'NOT_FOUND');
     }
 
     const body = req.body || {};
@@ -300,48 +346,36 @@ router.post(`${API_BASE}/Product/:itemId/documents`, async (req, res) => {
     const results: {
       propertyId: string;
       value: string;
-      filename: string;
       valueLanguage: string;
+      mimeType: string;
+      filename: string;
       needsResolve: boolean;
     }[] = [];
 
-    function resolveFile(propertyId: string, filePath: string, filename: string) {
-      if (!wantAll && !requestedIds.includes(propertyId)) return;
+    // propertyId = ticket "doc_N" (value from /values call); mimeType + filename identical to /values
+    const assignedDocs = resultToObjects(db.exec(ASSIGNED_DOCS_SQL, [itemId]));
+    for (let i = 0; i < assignedDocs.length; i++) {
+      const doc = assignedDocs[i];
+      const ticket = `doc_${i + 1}`;
+      const filePath = doc.file_path as string;
+      if (!wantAll && !requestedIds.includes(ticket)) continue;
       if (!filePath || !fs.existsSync(filePath)) {
-        console.warn(`Documents: file not found for ${propertyId}: ${filePath}`);
-        return;
+        console.warn(`Documents: file not found for ${ticket}: ${filePath}`);
+        continue;
       }
-      const buffer = fs.readFileSync(filePath);
       results.push({
-        propertyId,
-        value: buffer.toString('base64'),
-        filename,
+        propertyId: ticket,
+        value: fs.readFileSync(filePath).toString('base64'),
         valueLanguage: 'en',
+        mimeType: mimeFor(filePath),
+        filename: safeFilename(doc.name as string),
         needsResolve: false,
       });
     }
 
-    // Avatar
-    resolveFile(`avatar_${itemId}`, path.join('/data/storage/avatars', `${itemId}.png`), 'avatar');
-
-    // Business card
-    resolveFile(`bc_${itemId}`, path.join('/data/storage/business-cards', `${itemId}.jpg`), 'business_card');
-
-    // Assigned documents — propertyId = "doc_N" (value from /values call), numbered from 1
-    const assignedDocs = resultToObjects(db.exec(
-      `SELECT d.id, d.name, d.file_path FROM documents d
-       JOIN visitor_documents vd ON d.id = vd.document_id
-       WHERE vd.visitor_id = ?`, [itemId]
-    ));
-    for (let i = 0; i < assignedDocs.length; i++) {
-      const doc = assignedDocs[i];
-      resolveFile(`doc_${i + 1}`, doc.file_path as string, doc.name as string);
-    }
-
     res.json(results);
   } catch (err) {
-    console.error('API Product documents error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    fail(res, 500, 'Internal server error', 'INTERNAL', err);
   }
 });
 
