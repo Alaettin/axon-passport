@@ -243,11 +243,15 @@ export default function AdminVisitors() {
             titel="News"
             text="Die fünf wichtigsten lokalen Nachrichten für seinen Standort"
           />
+        </Flaeche>
+
+        <Flaeche>
+          <h2 className="px-6 py-4 text-lg font-bold sm:px-8">Hierarchie im Connector</h2>
           <Ankreuzen
             an={editData.axon_community === '1' || editData.axon_community === 1}
             aufWechsel={(an) => setEditData(prev => ({ ...prev, axon_community: an ? '1' : '0' }))}
             titel="AxonCommunity"
-            text="Hierarchie im Connector: AxonCommunity statt Asset"
+            text="Ebene 1 meldet AxonCommunity statt Asset"
           />
         </Flaeche>
 
