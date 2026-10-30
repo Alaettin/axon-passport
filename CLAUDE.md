@@ -8,20 +8,19 @@ Mobile Web-App zur Erfassung von Besucherdaten auf Messen (Neoception). 4-Schrit
 
 | Komponente | Technologie |
 |---|---|
-| Frontend | React 18 + TypeScript + TailwindCSS + Vite |
+| Frontend | React 19 + TypeScript + Tailwind 4 + Vite 8, radix-ui |
 | Backend | Node.js + Express |
 | Datenbank | SQLite (sql.js, WASM-basiert) |
 | File Storage | Lokales Dateisystem (Docker Volume unter /data) |
 | OCR | OpenAI GPT-4o Vision |
 | Bildgenerierung | OpenAI DALL-E |
-| Icons | lucide-react |
 | Deployment | Docker (Single Container, node:20-alpine) |
 
 ## Konventionen
 
 - **Monorepo:** npm workspaces (`client/` + `server/`)
 - **Kein API-Versionsprefix:** `/api/visitors` nicht `/api/v1/visitors`
-- **Design:** Neoception-Stil (Weiss #FFFFFF, Teal #00A587, Inter Font)
+- **Design:** wie die NAMUR-App (nhv2026): Tokens in `client/src/styles/tokens.css`, Bausteine in `client/src/bausteine/` (Raleway, eckige Flaechen, runde Knoepfe). Neue Seiten nur mit diesen Bausteinen bauen
 - **Mobile-first:** 48px Touch Targets, viewport-optimiert
 - **NEVER push** ohne expliziten User-Befehl
 
@@ -30,11 +29,11 @@ Mobile Web-App zur Erfassung von Besucherdaten auf Messen (Neoception). 4-Schrit
 ```
 messeapp/
   client/src/
-    components/ui/       # Button, Card, Input, StepIndicator
-    components/layout/   # AppShell
-    components/steps/    # Step 1-4 (Capture Workflow)
-    components/admin/    # Admin-Bereich
-    pages/               # Capture.tsx, Admin.tsx
+    bausteine/           # Knopf, Feld, Flaeche, Tabelle, Dialog, Schrittanzeige (aus NAMUR)
+    layout/Rahmen.tsx    # Kopfzeile mit Reitern
+    components/steps/    # Schritte der Erfassung
+    components/admin/    # Seiten Besucher, Dokumente, Kontakte, Einstellungen
+    pages/               # Capture, Login, ApiDocs
     services/            # API-Client, OpenAI-Calls
     hooks/               # Custom Hooks
     types/               # TypeScript Interfaces

@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { QrCode, KeyboardIcon, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { Button, Card, Input } from '../ui';
+import { Eingabe, Fehlerhinweis, Flaeche, Knopf, cn } from '../../bausteine/basis';
 import { api } from '../../services/api';
 import type { Visitor } from '../../types';
 
@@ -143,117 +142,114 @@ export default function StepQrScan({ onComplete }: StepQrScanProps) {
     const hasContext = idStart > 0 && raw !== confirmedId;
 
     return (
-      <Card padding="lg">
-        <div className="flex flex-col items-center gap-4">
-          <CheckCircle2 className="w-12 h-12 text-accent" />
-          <h3 className="text-lg font-semibold text-txt-primary">Identifier erkannt</h3>
-          <p className="text-base font-mono text-txt-secondary break-all text-center">
-            {hasContext ? (
-              <>
-                {raw.substring(0, idStart)}
-                <span className="text-accent font-semibold">{confirmedId}</span>
-                {raw.substring(idStart + confirmedId.length)}
-              </>
-            ) : (
-              <span className="text-accent font-semibold text-xl">{confirmedId}</span>
-            )}
-          </p>
-          <div className="flex gap-3 w-full mt-2">
-            <Button variant="ghost" fullWidth onClick={() => { setConfirmedId(null); setScannedRaw(null); }}>
-              Zurück
-            </Button>
-            <Button fullWidth onClick={() => confirmVisitor(confirmedId)} loading={checking}>
-              Weiter
-            </Button>
-          </div>
+      <Flaeche className="flex flex-col gap-5 p-6 sm:p-8">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold tracking-[0.14em] text-primaer-dunkel uppercase">Erkannt</span>
+          <h2 className="text-2xl font-bold tracking-[-0.01em]">Identifier prüfen</h2>
         </div>
-      </Card>
+        <p className="font-mono text-sm break-all text-text-zweit">
+          {hasContext ? (
+            <>
+              {raw.substring(0, idStart)}
+              <span className="font-semibold text-primaer-dunkel">{confirmedId}</span>
+              {raw.substring(idStart + confirmedId.length)}
+            </>
+          ) : (
+            <span className="text-xl font-semibold text-primaer-dunkel">{confirmedId}</span>
+          )}
+        </p>
+        <div className="flex flex-wrap justify-end gap-3 max-sm:[&>*]:flex-1">
+          <Knopf art="rand" onClick={() => { setConfirmedId(null); setScannedRaw(null); }}>
+            Zurück
+          </Knopf>
+          <Knopf onClick={() => confirmVisitor(confirmedId)} laedt={checking}>
+            Weiter
+          </Knopf>
+        </div>
+      </Flaeche>
     );
   }
 
   // Overwrite warning
   if (existingVisitor && pendingId) {
     return (
-      <Card padding="lg">
-        <div className="flex flex-col items-center gap-4">
-          <AlertTriangle className="w-12 h-12 text-warning" />
-          <h3 className="text-lg font-semibold text-txt-primary">Besucher bereits erfasst</h3>
-          <div className="text-center text-txt-secondary">
-            <p className="font-medium text-txt-primary">{existingVisitor.name || pendingId}</p>
-            {existingVisitor.company && <p>{existingVisitor.company}</p>}
-          </div>
-          <div className="flex gap-3 w-full mt-2">
-            <Button variant="ghost" fullWidth onClick={handleCancel}>
-              Abbrechen
-            </Button>
-            <Button variant="danger" fullWidth onClick={handleOverwrite} loading={checking}>
-              Überschreiben
-            </Button>
-          </div>
+      <Flaeche className="flex flex-col gap-5 p-6 sm:p-8">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold tracking-[0.14em] text-fehler uppercase">Bereits erfasst</span>
+          <h2 className="text-2xl font-bold tracking-[-0.01em]">{existingVisitor.name || pendingId}</h2>
+          {existingVisitor.company && <p className="text-[15px] text-text-zweit">{existingVisitor.company}</p>}
         </div>
-      </Card>
+        <p className="text-[15px] text-text-zweit">
+          Dieser Besucher ist schon erfasst. Beim Überschreiben werden seine Daten neu aufgenommen.
+        </p>
+        <div className="flex flex-wrap justify-end gap-3 max-sm:[&>*]:flex-1">
+          <Knopf art="rand" onClick={handleCancel}>
+            Abbrechen
+          </Knopf>
+          <Knopf art="gefahr" onClick={handleOverwrite} laedt={checking}>
+            Überschreiben
+          </Knopf>
+        </div>
+      </Flaeche>
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Mode toggle */}
-      <div className="flex gap-2">
-        <Button
-          variant={mode === 'scan' ? 'primary' : 'ghost'}
-          size="sm"
-          onClick={() => { setError(null); setMode('scan'); }}
-          className="flex-1"
-        >
-          <QrCode className="w-4 h-4" /> QR-Scan
-        </Button>
-        <Button
-          variant={mode === 'manual' ? 'primary' : 'ghost'}
-          size="sm"
-          onClick={() => { stopScanner(); setError(null); setMode('manual'); }}
-          className="flex-1"
-        >
-          <KeyboardIcon className="w-4 h-4" /> Manuell
-        </Button>
+      {/* Umschalter wie die Segment-Umschalter der NAMUR-App: rund, aktiv gefuellt. */}
+      <div role="group" aria-label="Eingabeart" className="flex self-start rounded-full border border-linie-feld bg-flaeche p-1">
+        {([
+          ['scan', 'QR-Scan'],
+          ['manual', 'Von Hand'],
+        ] as const).map(([m, text]) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={mode === m}
+            onClick={() => {
+              if (m === 'manual') stopScanner();
+              setError(null);
+              setMode(m);
+            }}
+            className={cn(
+              'h-9 rounded-full px-5 text-sm font-semibold transition-colors',
+              mode === m ? 'bg-text text-white' : 'text-text-hinweis hover:text-text',
+            )}
+          >
+            {text}
+          </button>
+        ))}
       </div>
 
-      {error && (
-        <div className="p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm">
-          {error}
-        </div>
-      )}
+      {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
 
       {mode === 'scan' ? (
-        <Card padding="md">
-          <div
-            id={scannerDivId}
-            className="w-full rounded-lg overflow-hidden"
-          />
-          <p className="text-sm text-txt-muted text-center mt-3">
-            QR-Code in den Rahmen halten
-          </p>
-        </Card>
+        <div className="flex flex-col gap-3 bg-kamera-dunkel p-4 sm:p-6">
+          <div id={scannerDivId} className="w-full overflow-hidden" />
+          <p className="text-center text-sm text-white/70">QR-Code in den Rahmen halten</p>
+        </div>
       ) : (
-        <Card padding="lg">
+        <Flaeche className="p-6 sm:p-8">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (manualInput.trim()) checkIdentifier(manualInput.trim());
             }}
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-5"
           >
-            <Input
-              label="Identifier"
-              placeholder="z.B. 12kjo213asd"
+            <Eingabe
+              titel="Identifier"
+              placeholder="z. B. 12kjo213asd"
               value={manualInput}
               onChange={(e) => setManualInput(e.target.value)}
+              className="[&_input]:font-mono"
               autoFocus
             />
-            <Button type="submit" fullWidth loading={checking} disabled={!manualInput.trim()}>
-              Prüfen & Weiter
-            </Button>
+            <Knopf type="submit" className="self-end max-sm:self-stretch" laedt={checking} disabled={!manualInput.trim()}>
+              Prüfen und weiter
+            </Knopf>
           </form>
-        </Card>
+        </Flaeche>
       )}
     </div>
   );

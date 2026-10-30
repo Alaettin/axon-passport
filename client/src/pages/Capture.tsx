@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { QrCode, CreditCard, FileText, Users, User } from 'lucide-react';
-import { StepIndicator, Button } from '../components/ui';
+import { Knopf, Ueberschrift } from '../bausteine/basis';
+import { Schrittanzeige } from '../bausteine/schritte';
 import StepQrScan from '../components/steps/StepQrScan';
 import StepBusinessCard from '../components/steps/StepBusinessCard';
 import StepDocuments from '../components/steps/StepDocuments';
@@ -10,13 +10,7 @@ import StepComplete from '../components/steps/StepComplete';
 import { api } from '../services/api';
 import type { Visitor } from '../types';
 
-const steps = [
-  { label: 'QR-Scan', icon: <QrCode className="w-5 h-5" /> },
-  { label: 'Visitenkarte', icon: <CreditCard className="w-5 h-5" /> },
-  { label: 'Dokumente', icon: <FileText className="w-5 h-5" /> },
-  { label: 'Kontakte', icon: <Users className="w-5 h-5" /> },
-  { label: 'Avatar', icon: <User className="w-5 h-5" /> },
-];
+const steps = ['QR-Scan', 'Visitenkarte', 'Dokumente', 'Kontakte', 'Avatar'];
 
 export default function Capture() {
   const [currentStep, setCurrentStep] = useState(1);
@@ -73,13 +67,16 @@ export default function Capture() {
 
   return (
     <div className="flex flex-col gap-6">
-      <StepIndicator
-        steps={steps}
-        currentStep={currentStep}
-        onStepClick={(step) => {
-          if (step < currentStep) setCurrentStep(step);
-        }}
-      />
+      <div className="flex flex-col gap-5">
+        <Ueberschrift>Erfassung</Ueberschrift>
+        <Schrittanzeige
+          schritte={steps}
+          aktuell={currentStep}
+          aufSchritt={(step) => {
+            if (step < currentStep) setCurrentStep(step);
+          }}
+        />
+      </div>
 
       {currentStep === 1 && (
         <StepQrScan onComplete={handleStep1Complete} />
@@ -102,9 +99,9 @@ export default function Capture() {
       )}
 
       {currentStep > 1 && (
-        <Button variant="ghost" onClick={handleGoBack}>
-          Zurück
-        </Button>
+        <Knopf art="still" className="self-start" onClick={handleGoBack}>
+          ← Zurück
+        </Knopf>
       )}
     </div>
   );

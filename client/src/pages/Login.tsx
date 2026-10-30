@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogIn } from 'lucide-react';
-import { Button, Card, Input } from '../components/ui';
+import { Feld, Fehlerhinweis, Knopf } from '../bausteine/basis';
+import { AxonLogo, APP_NAME } from '../bausteine/logos';
+import keyvisual from '../assets/keyvisual.webp';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -40,39 +41,48 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center p-4 bg-bg-primary">
-      <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center mb-8">
-          <img src="/logo.png" alt="Neoception Passport" className="h-12" />
+    <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-grund px-4 py-12">
+      <img
+        src={keyvisual}
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 size-full object-cover"
+      />
+      <main className="relative flex w-full max-w-[420px] flex-col gap-7 bg-flaeche p-6 shadow-[0_18px_48px_rgba(27,29,38,0.13)] sm:p-10">
+        <div className="flex flex-col gap-5">
+          <AxonLogo art="anmeldung" />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold tracking-[0.14em] text-primaer-dunkel uppercase">{APP_NAME}</span>
+            <h1 className="text-[32px] leading-tight font-bold tracking-[-0.02em]">Anmelden</h1>
+          </div>
         </div>
 
-        <Card padding="lg">
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            {error && (
-              <div className="p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm text-center">
-                {error}
-              </div>
-            )}
-            <Input
-              label="Benutzername"
+        {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
+
+        <form className="flex flex-col gap-4.5" onSubmit={handleSubmit}>
+          <label className="flex flex-col gap-2 text-[13px] font-semibold">
+            Benutzername
+            <Feld
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus
               autoComplete="username"
             />
-            <Input
-              label="Passwort"
+          </label>
+          <label className="flex flex-col gap-2 text-[13px] font-semibold">
+            Passwort
+            <Feld
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
             />
-            <Button type="submit" fullWidth loading={loading} disabled={!username || !password}>
-              <LogIn className="w-5 h-5" /> Anmelden
-            </Button>
-          </form>
-        </Card>
-      </div>
+          </label>
+          <Knopf type="submit" className="mt-1.5 h-12 text-base" laedt={loading} disabled={!username || !password}>
+            {loading ? 'Wird geprüft …' : 'Anmelden'}
+          </Knopf>
+        </form>
+      </main>
     </div>
   );
 }

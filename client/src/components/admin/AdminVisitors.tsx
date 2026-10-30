@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Search, Trash2, ArrowLeft, Save, Building2, Mail, FileText, Users, Check, User } from 'lucide-react';
-import { Button, Card, Input, ConfirmDialog } from '../ui';
+import {
+  Eingabe, Feld, Fehlerhinweis, Flaeche, Knopf, Kopfzelle, Monowert, Reihe, Tabellenflaeche, Ueberschrift, Zelle, Zustand,
+} from '../../bausteine/basis';
+import { Auswahlliste } from '../../bausteine/auswahl';
+import { Rueckfrage } from '../../bausteine/dialog';
 import { api } from '../../services/api';
 import type { Visitor, VisitorFull, Document, Contact } from '../../types';
 
@@ -122,296 +125,230 @@ export default function AdminVisitors() {
       setEditData(prev => ({ ...prev, [field]: e.target.value }));
   }
 
+  const text = (field: keyof Visitor) => ({
+    value: (editData[field] as string) || '',
+    onChange: updateField(field),
+  });
+
+  const loeschDialog = (
+    <Rueckfrage
+      offen={deleteTarget !== null}
+      aufOffen={(o) => { if (!o) setDeleteTarget(null); }}
+      titel="Besucher löschen"
+      bestaetigenText="Löschen"
+      art="gefahr"
+      laeuft={deleting}
+      aufBestaetigen={handleDeleteConfirm}
+    >
+      <p>„{deleteTarget?.name || deleteTarget?.id}“ wird unwiderruflich gelöscht, mit Avatar und Visitenkarte.</p>
+    </Rueckfrage>
+  );
+
   // Detail view
   if (selectedVisitor) {
     return (
-      <><div className="flex flex-col gap-4">
-        <Button variant="ghost" onClick={() => setSelectedVisitor(null)} className="self-start">
-          <ArrowLeft className="w-4 h-4" /> Zurück zur Liste
-        </Button>
+      <>
+        <Knopf art="still" className="-ml-3 self-start" onClick={() => setSelectedVisitor(null)}>
+          ← Alle Besucher
+        </Knopf>
 
-        {error && (
-          <div className="p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm">
-            {error}
+        <div className="flex flex-col gap-2">
+          <Ueberschrift>{selectedVisitor.name || selectedVisitor.id}</Ueberschrift>
+          <span className="text-text-hinweis"><Monowert wert={selectedVisitor.id} /></span>
+        </div>
+
+        {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
+
+        {(selectedVisitor.avatar_path || selectedVisitor.business_card_path) && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {selectedVisitor.avatar_path && (
+              <Bild titel="Avatar" src={`/api/storage/avatars/${selectedVisitor.id}.png`} />
+            )}
+            {selectedVisitor.business_card_path && (
+              <Bild titel="Visitenkarte" src={`/api/storage/business-cards/${selectedVisitor.id}.jpg`} />
+            )}
           </div>
         )}
 
-        {/* Avatar + Business Card */}
-        <div className="flex gap-4">
-          {selectedVisitor.avatar_path && (
-            <Card padding="sm" className="flex-1">
-              <p className="text-xs text-txt-muted mb-2">Avatar</p>
-              <img
-                src={`/api/storage/avatars/${selectedVisitor.id}.png`}
-                alt="Avatar"
-                className="w-full rounded-lg"
-              />
-            </Card>
-          )}
-          {selectedVisitor.business_card_path && (
-            <Card padding="sm" className="flex-1">
-              <p className="text-xs text-txt-muted mb-2">Visitenkarte</p>
-              <img
-                src={`/api/storage/business-cards/${selectedVisitor.id}.jpg`}
-                alt="Visitenkarte"
-                className="w-full rounded-lg"
-              />
-            </Card>
-          )}
-        </div>
-
-        {/* Edit form */}
-        <Card padding="md">
-          <div className="flex flex-col gap-3">
-            <p className="text-xs text-txt-muted font-mono">ID: {selectedVisitor.id}</p>
-            <Input label="Name" value={editData.name as string || ''} onChange={updateField('name')} />
-            <Input label="Firma" value={editData.company as string || ''} onChange={updateField('company')} />
-            <Input label="Position" value={editData.position as string || ''} onChange={updateField('position')} />
-            <Input label="Adresse" value={editData.address as string || ''} onChange={updateField('address')} />
-            <Input label="E-Mail" type="email" value={editData.email as string || ''} onChange={updateField('email')} />
-            <Input label="Telefon" type="tel" value={editData.phone as string || ''} onChange={updateField('phone')} />
-            <Input label="Website" value={editData.website as string || ''} onChange={updateField('website')} />
-            <div>
-              <label className="block text-sm text-txt-secondary mb-1.5">Notizen</label>
+        <Flaeche>
+          <h2 className="px-6 py-4 text-lg font-bold sm:px-8">Stammdaten</h2>
+          <div className="grid gap-4.5 border-t border-linie p-6 sm:grid-cols-2 sm:px-8">
+            <Eingabe titel="Name" {...text('name')} />
+            <Eingabe titel="Firma" {...text('company')} />
+            <Eingabe titel="Position" {...text('position')} />
+            <Eingabe titel="E-Mail" type="email" {...text('email')} />
+            <Eingabe titel="Telefon" type="tel" {...text('phone')} />
+            <Eingabe titel="Website" {...text('website')} />
+            <Eingabe titel="Adresse" className="sm:col-span-2" {...text('address')} />
+            <label className="flex flex-col gap-2 text-[13px] font-semibold sm:col-span-2">
+              Notizen
               <textarea
-                value={editData.notes as string || ''}
+                value={(editData.notes as string) || ''}
                 onChange={updateField('notes')}
                 rows={3}
-                className="w-full px-4 py-3 bg-bg-input border border-border rounded-lg text-txt-primary focus:outline-none focus:ring-1 focus:border-accent focus:ring-accent transition-colors resize-none"
+                className="w-full resize-none rounded-none border border-linie-feld bg-flaeche px-3 py-2.5 text-[15px] font-normal text-text"
               />
-            </div>
-          </div>
-        </Card>
-
-        {/* Feature toggles */}
-        <Card padding="md">
-          <div className="flex flex-col gap-4">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={editData.weather_enabled !== '0' && editData.weather_enabled !== 0}
-                onChange={(e) => setEditData(prev => ({ ...prev, weather_enabled: e.target.checked ? '1' : '0' }))}
-                className="w-5 h-5 accent-[#00A587]"
-              />
-              <div>
-                <p className="text-sm font-medium text-txt-primary">Wetterdaten aktiv</p>
-                <p className="text-xs text-txt-muted">Wetter für die Adresse dieses Besuchers im API-Call abrufen</p>
-              </div>
-            </label>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={editData.news_enabled !== '0' && editData.news_enabled !== 0}
-                onChange={(e) => setEditData(prev => ({ ...prev, news_enabled: e.target.checked ? '1' : '0' }))}
-                className="w-5 h-5 accent-[#00A587]"
-              />
-              <div>
-                <p className="text-sm font-medium text-txt-primary">News aktiv</p>
-                <p className="text-xs text-txt-muted">Top 5 lokale News für den Standort dieses Besuchers</p>
-              </div>
             </label>
           </div>
-        </Card>
+        </Flaeche>
 
-        {/* Documents assignment */}
-        <Card padding="md">
-          <div className="flex items-center gap-2 mb-3">
-            <FileText className="w-5 h-5 text-accent" />
-            <h3 className="font-semibold text-txt-primary">Dokumente zuweisen</h3>
-          </div>
-          {allDocuments.length === 0 ? (
-            <p className="text-sm text-txt-muted py-2">Keine Dokumente konfiguriert.</p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {allDocuments.filter(d => d.active).map(doc => {
-                const selected = selectedDocIds.has(doc.id);
-                return (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() => toggleDoc(doc.id)}
-                    className={`relative flex items-center gap-3 w-full min-h-[48px] p-3 rounded-lg border-2 text-left transition-all duration-200 ${
-                      selected
-                        ? 'border-accent bg-accent-muted'
-                        : 'border-border bg-bg-primary hover:border-border-hover'
-                    }`}
-                  >
-                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 ${
-                      selected ? 'bg-accent border-accent' : 'border-border'
-                    }`}>
-                      {selected && <Check className="w-3 h-3 text-white" />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-sm font-medium truncate ${selected ? 'text-accent' : 'text-txt-primary'}`}>
-                        {doc.name}
-                      </p>
-                      {doc.category && (
-                        <span className="text-xs text-txt-muted">{doc.category}</span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+        <Flaeche>
+          <h2 className="px-6 py-4 text-lg font-bold sm:px-8">Zusatzdaten im Connector</h2>
+          <Schalter
+            an={editData.weather_enabled !== '0' && editData.weather_enabled !== 0}
+            aufWechsel={(an) => setEditData(prev => ({ ...prev, weather_enabled: an ? '1' : '0' }))}
+            titel="Wetter"
+            text="Wetter für die Adresse dieses Besuchers abrufen"
+          />
+          <Schalter
+            an={editData.news_enabled !== '0' && editData.news_enabled !== 0}
+            aufWechsel={(an) => setEditData(prev => ({ ...prev, news_enabled: an ? '1' : '0' }))}
+            titel="News"
+            text="Die fünf wichtigsten lokalen Nachrichten für seinen Standort"
+          />
+        </Flaeche>
 
-        {/* Contacts assignment */}
-        <Card padding="md">
-          <div className="flex items-center gap-2 mb-3">
-            <Users className="w-5 h-5 text-accent" />
-            <h3 className="font-semibold text-txt-primary">Ansprechpartner zuweisen</h3>
-          </div>
-          {allContacts.length === 0 ? (
-            <p className="text-sm text-txt-muted py-2">Keine Ansprechpartner konfiguriert.</p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {allContacts.filter(c => c.active).map(contact => {
-                const selected = selectedContactIds.has(contact.id);
-                return (
-                  <button
-                    key={contact.id}
-                    type="button"
-                    onClick={() => toggleContact(contact.id)}
-                    className={`relative flex items-center gap-3 w-full min-h-[48px] p-3 rounded-lg border-2 text-left transition-all duration-200 ${
-                      selected
-                        ? 'border-accent bg-accent-muted'
-                        : 'border-border bg-bg-primary hover:border-border-hover'
-                    }`}
-                  >
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                      selected ? 'bg-accent' : 'bg-bg-surface border border-border'
-                    }`}>
-                      <User className={`w-4 h-4 ${selected ? 'text-white' : 'text-txt-muted'}`} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-sm font-medium truncate ${selected ? 'text-accent' : 'text-txt-primary'}`}>
-                        {contact.name}
-                      </p>
-                      <span className="text-xs text-txt-muted">
-                        {[contact.company, contact.role].filter(Boolean).join(' · ')}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </Card>
-
-        {/* Actions */}
-        <div className="flex gap-3">
-          <Button
-            variant="danger"
-            onClick={() => setDeleteTarget({ id: selectedVisitor.id, name: selectedVisitor.name })}
-          >
-            <Trash2 className="w-4 h-4" /> Löschen
-          </Button>
-          <Button fullWidth onClick={handleSave} loading={saving}>
-            <Save className="w-4 h-4" /> Speichern
-          </Button>
-        </div>
-      </div>
-      {deleteTarget && (
-        <ConfirmDialog
-          title="Besucher löschen"
-          message={`"${deleteTarget.name || deleteTarget.id}" wird unwiderruflich gelöscht, inklusive Avatar und Visitenkarte.`}
-          onConfirm={handleDeleteConfirm}
-          onCancel={() => setDeleteTarget(null)}
-          loading={deleting}
+        <Auswahlliste
+          titel="Dokumente"
+          punkte={allDocuments.filter(d => d.active).map(d => ({ id: d.id, titel: d.name, unter: d.category ?? undefined }))}
+          gewaehlt={selectedDocIds}
+          aufWechsel={toggleDoc}
+          leerText="Keine aktiven Dokumente."
         />
-      )}
+
+        <Auswahlliste
+          titel="Ansprechpartner"
+          punkte={allContacts.filter(c => c.active).map(c => ({
+            id: c.id,
+            titel: c.name,
+            unter: [c.company, c.role].filter(Boolean).join(' · ') || undefined,
+          }))}
+          gewaehlt={selectedContactIds}
+          aufWechsel={toggleContact}
+          leerText="Keine aktiven Ansprechpartner."
+        />
+
+        <div className="flex flex-wrap justify-between gap-3 max-sm:flex-col-reverse">
+          <Knopf art="rand" onClick={() => setDeleteTarget({ id: selectedVisitor.id, name: selectedVisitor.name })}>
+            Besucher löschen
+          </Knopf>
+          <Knopf onClick={handleSave} laedt={saving}>Speichern</Knopf>
+        </div>
+
+        {loeschDialog}
       </>
     );
   }
 
   // List view
   return (
-    <div className="flex flex-col gap-4">
-      {error && (
-        <div className="p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm">
-          {error}
-        </div>
-      )}
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Ueberschrift>Besucher</Ueberschrift>
+        {!loading && (
+          <span className="text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase tabular-nums">
+            {visitors.length} {visitors.length === 1 ? 'Eintrag' : 'Einträge'}
+          </span>
+        )}
+      </div>
 
-      {/* Search */}
-      <form
-        onSubmit={(e) => { e.preventDefault(); handleSearch(); }}
-        className="flex gap-2"
-      >
-        <div className="flex-1">
-          <Input
-            placeholder="Name, Firma oder ID suchen..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <Button type="submit">
-          <Search className="w-4 h-4" />
-        </Button>
+      {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
+
+      <form onSubmit={(e) => { e.preventDefault(); handleSearch(); }} className="flex gap-3" role="search">
+        <Feld
+          type="search"
+          aria-label="Besucher suchen"
+          placeholder="Name, Firma oder ID suchen"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <Knopf type="submit" art="rand">Suchen</Knopf>
       </form>
 
-      {loading ? (
-        <Card padding="lg">
-          <div className="flex items-center justify-center gap-2 py-8 text-txt-secondary">
-            <div className="w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-            Lade Besucher...
-          </div>
-        </Card>
-      ) : visitors.length === 0 ? (
-        <Card padding="lg">
-          <p className="text-center text-txt-muted py-4">
-            {search ? 'Keine Besucher gefunden.' : 'Noch keine Besucher erfasst.'}
-          </p>
-        </Card>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {visitors.map(v => (
-            <Card
-              key={v.id}
-              variant="interactive"
-              padding="sm"
-              onClick={() => openDetail(v.id)}
-            >
-              <div className="flex items-center gap-3">
-                {/* Avatar thumbnail */}
-                {v.avatar_path ? (
-                  <img
-                    src={`/api/storage/avatars/${v.id}.png`}
-                    alt=""
-                    className="w-10 h-10 rounded-full object-cover flex-shrink-0"
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-bg-surface border border-border flex items-center justify-center flex-shrink-0">
-                    <span className="text-txt-muted text-xs">{(v.name || v.id).charAt(0).toUpperCase()}</span>
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-txt-primary truncate">
-                    {v.name || v.id}
-                  </p>
-                  <div className="flex items-center gap-3 text-xs text-txt-muted">
-                    {v.company && (
-                      <span className="flex items-center gap-1">
-                        <Building2 className="w-3 h-3" /> {v.company}
+      <Zustand
+        laedt={loading}
+        fehler={null}
+        leer={visitors.length === 0}
+        leerText={search ? 'Keine Besucher gefunden.' : 'Noch keine Besucher erfasst.'}
+      >
+        <Tabellenflaeche>
+          <table className="w-full border-collapse text-sm max-sm:block sm:min-w-[720px]">
+            <thead className="max-sm:hidden">
+              <tr>
+                <Kopfzelle>Besucher</Kopfzelle>
+                <Kopfzelle>Firma</Kopfzelle>
+                <Kopfzelle>E-Mail</Kopfzelle>
+                <Kopfzelle>Erfasst</Kopfzelle>
+                <Kopfzelle className="text-right"><span className="sr-only">Aktionen</span></Kopfzelle>
+              </tr>
+            </thead>
+            <tbody className="max-sm:block">
+              {visitors.map(v => (
+                <Reihe key={v.id} className="sm:hover:bg-grund">
+                  <Zelle>
+                    <button type="button" onClick={() => openDetail(v.id)} className="flex min-w-0 items-center gap-3 text-left">
+                      {v.avatar_path ? (
+                        <img src={`/api/storage/avatars/${v.id}.png`} alt="" className="size-9 shrink-0 object-cover" />
+                      ) : (
+                        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center bg-grund text-xs font-bold text-text-hinweis">
+                          {(v.name || v.id).charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate font-semibold">{v.name || 'Ohne Namen'}</span>
+                        <code className="truncate font-mono text-xs text-text-hinweis">{v.id}</code>
                       </span>
-                    )}
-                    {v.email && (
-                      <span className="flex items-center gap-1">
-                        <Mail className="w-3 h-3" /> {v.email}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <span className="text-xs text-txt-muted flex-shrink-0">
-                  {v.created_at ? new Date(v.created_at).toLocaleDateString('de-DE') : ''}
-                </span>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
+                    </button>
+                  </Zelle>
+                  <Zelle titel="Firma" className="text-text-zweit">{v.company || '–'}</Zelle>
+                  <Zelle titel="E-Mail" className="text-text-zweit">{v.email || '–'}</Zelle>
+                  <Zelle titel="Erfasst" className="text-text-zweit tabular-nums">
+                    {v.created_at ? new Date(v.created_at).toLocaleDateString('de-DE') : '–'}
+                  </Zelle>
+                  <Zelle className="text-right">
+                    <Knopf art="still" className="h-8 px-3 text-[13px]" onClick={() => openDetail(v.id)}>
+                      Öffnen
+                    </Knopf>
+                  </Zelle>
+                </Reihe>
+              ))}
+            </tbody>
+          </table>
+        </Tabellenflaeche>
+      </Zustand>
+    </>
+  );
+}
 
-    </div>
+function Bild({ titel, src }: { titel: string; src: string }) {
+  return (
+    <Flaeche className="flex flex-col gap-3 p-4">
+      <span className="text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase">{titel}</span>
+      <img src={src} alt={titel} className="w-full" />
+    </Flaeche>
+  );
+}
+
+/** Ein-Aus-Schalter als ganze Zeile. */
+function Schalter({ an, aufWechsel, titel, text }: { an: boolean; aufWechsel: (an: boolean) => void; titel: string; text: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={an}
+      onClick={() => aufWechsel(!an)}
+      className="flex w-full items-center justify-between gap-4 border-t border-linie px-6 py-4 text-left sm:px-8"
+    >
+      <span className="flex flex-col">
+        <span className="text-[15px] font-semibold">{titel}</span>
+        <span className="text-[13px] text-text-hinweis">{text}</span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${an ? 'bg-primaer' : 'bg-linie-feld'}`}
+      >
+        <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left] ${an ? 'left-[22px]' : 'left-0.5'}`} />
+      </span>
+    </button>
   );
 }

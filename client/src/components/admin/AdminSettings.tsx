@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Save } from 'lucide-react';
-import { Button, Card, Input } from '../ui';
+import { Eingabe, Fehlerhinweis, Flaeche, Knopf, Ueberschrift, Zustand } from '../../bausteine/basis';
 import { api } from '../../services/api';
 
 export default function AdminSettings() {
@@ -53,91 +52,43 @@ export default function AdminSettings() {
     }
   }
 
-  if (loading) {
-    return (
-      <Card padding="lg">
-        <div className="flex items-center justify-center gap-2 py-8 text-txt-secondary">
-          <div className="w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-          Lade Einstellungen...
-        </div>
-      </Card>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-4">
-      {error && (
-        <div className="p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm">
-          {error}
-        </div>
-      )}
+    <>
+      <Ueberschrift>Einstellungen</Ueberschrift>
 
-      {saved && (
-        <div className="p-3 rounded-lg bg-success/10 border border-success/30 text-success text-sm">
-          Einstellungen gespeichert.
-        </div>
-      )}
+      {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
 
-      <Card padding="md">
-        <h3 className="font-semibold text-txt-primary mb-4">Timeouts (in Sekunden)</h3>
-        <div className="flex flex-col gap-3">
-          <Input
-            label="OCR Timeout"
-            type="number"
-            min="5"
-            max="120"
-            value={ocrTimeout}
-            onChange={(e) => setOcrTimeout(e.target.value)}
-            helperText="Maximale Wartezeit für die Visitenkarten-Erkennung"
-          />
-          <Input
-            label="Avatar-Generierung Timeout"
-            type="number"
-            min="10"
-            max="300"
-            value={avatarTimeout}
-            onChange={(e) => setAvatarTimeout(e.target.value)}
-            helperText="Maximale Wartezeit für die DALL-E Avatar-Erstellung"
-          />
-          <Input
-            label="Avatar-Download Timeout"
-            type="number"
-            min="5"
-            max="120"
-            value={downloadTimeout}
-            onChange={(e) => setDownloadTimeout(e.target.value)}
-            helperText="Maximale Wartezeit für den Download des generierten Bildes"
-          />
-        </div>
-      </Card>
+      <Zustand laedt={loading} fehler={null}>
+        <Flaeche>
+          <h2 className="px-6 py-4 text-lg font-bold sm:px-8">Zeitlimits in Sekunden</h2>
+          <div className="grid gap-4.5 border-t border-linie p-6 sm:grid-cols-3 sm:px-8">
+            <Eingabe titel="Visitenkarte auslesen" type="number" min="5" max="120" value={ocrTimeout}
+              onChange={(e) => setOcrTimeout(e.target.value)} hinweis="Wartezeit für die Texterkennung" />
+            <Eingabe titel="Avatar erzeugen" type="number" min="10" max="300" value={avatarTimeout}
+              onChange={(e) => setAvatarTimeout(e.target.value)} hinweis="Wartezeit für die Bilderzeugung" />
+            <Eingabe titel="Avatar herunterladen" type="number" min="5" max="120" value={downloadTimeout}
+              onChange={(e) => setDownloadTimeout(e.target.value)} hinweis="Wartezeit für den Download des Bildes" />
+          </div>
+        </Flaeche>
 
-      <Card padding="md">
-        <h3 className="font-semibold text-txt-primary mb-4">Wetter & News</h3>
-        <div className="flex flex-col gap-3">
-          <Input
-            label="Wetter-Cache (in Minuten)"
-            type="number"
-            min="1"
-            max="1440"
-            value={weatherCache}
-            onChange={(e) => setWeatherCache(e.target.value)}
-            helperText="Wie lange Wetterdaten pro Adresse gecached werden"
-          />
-          <Input
-            label="News-Cache (in Minuten)"
-            type="number"
-            min="1"
-            max="1440"
-            value={newsCache}
-            onChange={(e) => setNewsCache(e.target.value)}
-            helperText="Wie lange News pro Standort gecached werden"
-          />
-        </div>
-      </Card>
+        <Flaeche>
+          <h2 className="px-6 py-4 text-lg font-bold sm:px-8">Wetter und News, Zwischenspeicher in Minuten</h2>
+          <div className="grid gap-4.5 border-t border-linie p-6 sm:grid-cols-3 sm:px-8">
+            <Eingabe titel="Wetter" type="number" min="1" max="1440" value={weatherCache}
+              onChange={(e) => setWeatherCache(e.target.value)} hinweis="Je Adresse" />
+            <Eingabe titel="News" type="number" min="1" max="1440" value={newsCache}
+              onChange={(e) => setNewsCache(e.target.value)} hinweis="Je Standort" />
+          </div>
+        </Flaeche>
 
-      <Button fullWidth onClick={handleSave} loading={saving}>
-        <Save className="w-4 h-4" /> Speichern
-      </Button>
-    </div>
+        <div className="flex flex-wrap items-center justify-end gap-4">
+          {/* role="status" meldet die Bestaetigung auch Bildschirmlesern. */}
+          <span role="status" className="text-sm font-semibold text-primaer-dunkel">
+            {saved && 'Einstellungen gespeichert.'}
+          </span>
+          <Knopf className="max-sm:w-full" onClick={handleSave} laedt={saving}>Speichern</Knopf>
+        </div>
+      </Zustand>
+    </>
   );
 }

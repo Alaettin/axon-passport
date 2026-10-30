@@ -1,6 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Camera, RotateCcw, Check } from 'lucide-react';
-import { Button, Card, Input } from '../ui';
+import { Eingabe, Fehlerhinweis, Flaeche, Knopf } from '../../bausteine/basis';
 import { api } from '../../services/api';
 import type { Visitor } from '../../types';
 
@@ -137,64 +136,58 @@ export default function StepBusinessCard({ identifier, onComplete }: StepBusines
 
   if (error && phase === 'capture') {
     return (
-      <Card padding="lg">
-        <div className="text-center">
-          <p className="text-error mb-4">{error}</p>
-          <Button onClick={() => { setError(null); setPhase('edit'); }}>
-            Manuell eingeben
-          </Button>
-        </div>
-      </Card>
+      <Flaeche className="flex flex-col gap-5 p-6 sm:p-8">
+        <Fehlerhinweis>{error}</Fehlerhinweis>
+        <Knopf className="self-start max-sm:self-stretch" onClick={() => { setError(null); setPhase('edit'); }}>
+          Von Hand eingeben
+        </Knopf>
+      </Flaeche>
     );
   }
 
   if (phase === 'capture') {
     return (
-      <Card padding="md">
-        <div className="flex flex-col gap-4">
-          <div className="relative rounded-lg overflow-hidden bg-black aspect-[4/3]">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full object-cover"
-              onLoadedMetadata={() => videoRef.current?.play()}
-            />
-          </div>
-          <canvas ref={canvasRef} className="hidden" />
-
-          {!cameraReady ? (
-            <Button fullWidth onClick={startCamera}>
-              <Camera className="w-5 h-5" /> Kamera starten
-            </Button>
-          ) : (
-            <Button fullWidth onClick={capturePhoto}>
-              <Camera className="w-5 h-5" /> Aufnehmen
-            </Button>
+      <div className="flex flex-col gap-4">
+        <div className="relative aspect-[4/3] overflow-hidden bg-kamera-dunkel">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className="h-full w-full object-cover"
+            onLoadedMetadata={() => videoRef.current?.play()}
+          />
+          {!cameraReady && (
+            <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-white/70">
+              Visitenkarte fotografieren, die Daten werden danach automatisch ausgelesen.
+            </p>
           )}
-
-          <Button variant="ghost" fullWidth onClick={() => setPhase('edit')}>
-            Ohne Foto fortfahren
-          </Button>
         </div>
-      </Card>
+        <canvas ref={canvasRef} className="hidden" />
+
+        <div className="flex flex-wrap justify-end gap-3 max-sm:flex-col-reverse max-sm:[&>*]:w-full">
+          <Knopf art="rand" onClick={() => setPhase('edit')}>
+            Ohne Foto weiter
+          </Knopf>
+          {!cameraReady ? (
+            <Knopf onClick={startCamera}>Kamera starten</Knopf>
+          ) : (
+            <Knopf onClick={capturePhoto}>Aufnehmen</Knopf>
+          )}
+        </div>
+      </div>
     );
   }
 
   if (phase === 'processing') {
     return (
-      <Card padding="lg">
-        <div className="flex flex-col items-center gap-4">
-          {photoPreview && (
-            <img src={photoPreview} alt="Visitenkarte" className="w-full rounded-lg" />
-          )}
-          <div className="flex items-center gap-2 text-txt-secondary">
-            <div className="w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-            OCR wird verarbeitet...
-          </div>
-        </div>
-      </Card>
+      <Flaeche className="flex flex-col gap-4 p-4 sm:p-6">
+        {photoPreview && <img src={photoPreview} alt="Visitenkarte" className="w-full" />}
+        <p className="flex items-center gap-2.5 text-sm font-medium text-text-zweit">
+          <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-primaer border-t-transparent" />
+          Visitenkarte wird ausgelesen …
+        </p>
+      </Flaeche>
     );
   }
 
@@ -202,37 +195,29 @@ export default function StepBusinessCard({ identifier, onComplete }: StepBusines
   return (
     <div className="flex flex-col gap-4">
       {photoPreview && (
-        <Card padding="sm">
-          <div className="flex items-center gap-3">
-            <img src={photoPreview} alt="Visitenkarte" className="h-16 rounded object-cover" />
-            <Button variant="ghost" size="sm" onClick={handleRetake}>
-              <RotateCcw className="w-4 h-4" /> Erneut fotografieren
-            </Button>
-          </div>
-        </Card>
+        <Flaeche className="flex items-center gap-4 p-3">
+          <img src={photoPreview} alt="Visitenkarte" className="h-16 object-cover" />
+          <Knopf art="still" className="h-9 px-3.5 text-[13px]" onClick={handleRetake}>
+            Neu fotografieren
+          </Knopf>
+        </Flaeche>
       )}
 
-      {error && (
-        <div className="p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm">
-          {error}
-        </div>
-      )}
+      {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
 
-      <Card padding="lg">
-        <div className="flex flex-col gap-3">
-          <Input label="Name" value={formData.name} onChange={updateField('name')} />
-          <Input label="Firma" value={formData.company} onChange={updateField('company')} />
-          <Input label="Position" value={formData.position} onChange={updateField('position')} />
-          <Input label="Adresse" value={formData.address} onChange={updateField('address')} />
-          <Input label="E-Mail" type="email" value={formData.email} onChange={updateField('email')} />
-          <Input label="Telefon" type="tel" value={formData.phone} onChange={updateField('phone')} />
-          <Input label="Webseite" value={formData.website} onChange={updateField('website')} />
-        </div>
-      </Card>
+      <Flaeche className="grid gap-4.5 p-6 sm:grid-cols-2 sm:p-8">
+        <Eingabe titel="Name" value={formData.name} onChange={updateField('name')} />
+        <Eingabe titel="Firma" value={formData.company} onChange={updateField('company')} />
+        <Eingabe titel="Position" value={formData.position} onChange={updateField('position')} />
+        <Eingabe titel="E-Mail" type="email" value={formData.email} onChange={updateField('email')} />
+        <Eingabe titel="Telefon" type="tel" value={formData.phone} onChange={updateField('phone')} />
+        <Eingabe titel="Webseite" value={formData.website} onChange={updateField('website')} />
+        <Eingabe titel="Adresse" className="sm:col-span-2" value={formData.address} onChange={updateField('address')} />
+      </Flaeche>
 
-      <Button fullWidth onClick={handleSubmit} loading={saving}>
-        <Check className="w-5 h-5" /> Bestätigen
-      </Button>
+      <Knopf className="self-end max-sm:self-stretch" onClick={handleSubmit} laedt={saving}>
+        Bestätigen und weiter
+      </Knopf>
     </div>
   );
 }

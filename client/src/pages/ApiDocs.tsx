@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Copy, Check, Play, ChevronRight, BookOpen } from 'lucide-react';
-import { Card, Button } from '../components/ui';
+import { Feld, Flaeche, Knopf, Monowert, Ueberschrift, cn } from '../bausteine/basis';
 
 const API_BASE = '/api/connector';
+
+const RESULT_404 = '{\n  "messages": [{\n    "messageType": "Error",\n    "text": "Asset not found",\n    "code": "NOT_FOUND",\n    "correlationId": "5f0c…",\n    "timestamp": "2026-10-30T12:00:00.000Z"\n  }]\n}';
 
 interface Endpoint {
   method: 'GET' | 'POST';
@@ -10,7 +11,7 @@ interface Endpoint {
   summary: string;
   description: string;
   responseExample: string;
-  errorExamples?: { status: string; code: string; body: string }[];
+  errorExample?: { status: string; body: string };
   paramInput?: boolean;
   requestBody?: string;
 }
@@ -18,64 +19,108 @@ interface Endpoint {
 const ENDPOINTS: Endpoint[] = [
   {
     method: 'GET',
+    path: '/health',
+    summary: 'Erreichbarkeit',
+    description: 'Antwortet mit 200 und leerem Körper, solange die Datenbank erreichbar ist. Ohne Anmeldung.',
+    responseExample: '(leer)',
+  },
+  {
+    method: 'GET',
+    path: '/versions',
+    summary: 'Versionen',
+    description: 'Version der Spezifikation und der Anwendung.',
+    responseExample: '{\n  "spec": { "version": "1.0.0" },\n  "application": { "version": "1.0.0" }\n}',
+  },
+  {
+    method: 'GET',
     path: '/Product/ids',
-    summary: 'List all visitor IDs',
-    description: 'Returns an array of all visitor (item) IDs.',
+    summary: 'Alle Besucher-IDs',
+    description: 'Liste aller Besucher-IDs, neueste zuerst.',
     responseExample: '["12kjo213asd", "abc456", "xyz789"]',
   },
   {
     method: 'GET',
     path: '/Product/hierarchies',
-    summary: 'List hierarchies (reserved)',
-    description: 'Returns an empty array. Reserved for future use.',
+    summary: 'Hierarchien',
+    description: 'Leere Liste, als Platzhalter erlaubt.',
     responseExample: '[]',
   },
   {
     method: 'GET',
     path: '/Product/hierarchy/levels',
-    summary: 'List hierarchy levels',
-    description: 'Returns one level: "Asset".',
+    summary: 'Hierarchieebenen',
+    description: 'Eine Ebene „Asset“.',
     responseExample: '[\n  { "level": 1, "name": "Asset" }\n]',
   },
   {
     method: 'GET',
     path: '/model',
-    summary: 'List model datapoints',
-    description: 'Returns all defined datapoints including visitor properties, documents, and contacts. Type 0 = Property, Type 1 = File.',
-    responseExample: '[\n  { "id": "name", "name": "Name", "type": 0 },\n  { "id": "avatar", "name": "Avatar", "type": 1 },\n  { "id": "document_1", "name": "Produktkatalog", "type": 1 },\n  { "id": "contact_1_name", "name": "Ansprechpartner 1 - Name", "type": 0 }\n]',
+    summary: 'Datenmodell',
+    description: 'Alle Eigenschaften: Besucher, Dokumente, Ansprechpartner, Wetter, News. Typ 0 = Eigenschaft, Typ 1 = Dokument.',
+    responseExample: '[\n  { "id": "name", "name": "Name", "type": 0 },\n  { "id": "avatar", "name": "Avatar", "type": 1 },\n  { "id": "document_1_file", "name": "Dokument 1 - Datei", "type": 1 },\n  { "id": "contact_1_name", "name": "Ansprechpartner 1 - Name", "type": 0 }\n]',
   },
   {
     method: 'GET',
     path: '/Product/{itemId}/hierarchy',
-    summary: 'Get hierarchy values for a visitor',
-    description: 'Returns the hierarchy value for a specific visitor.',
-    responseExample: '[\n  { "level": 1, "name": "Avatar" }\n]',
-    errorExamples: [{ status: '404', code: 'status-error', body: '{ "error": "Asset not found" }' }],
+    summary: 'Hierarchie eines Besuchers',
+    description: 'Die Ebene des Besuchers, immer aus /Product/hierarchy/levels.',
+    responseExample: '[\n  { "level": 1, "name": "Asset" }\n]',
+    errorExample: { status: '404', body: RESULT_404 },
     paramInput: true,
   },
   {
     method: 'POST',
     path: '/Product/{itemId}/values',
-    summary: 'Get property values for a visitor',
-    description: 'Returns property values for a specific visitor. Send empty arrays to get all values. Files return needsResolve: true — use /documents to resolve them.',
-    responseExample: '[\n  {\n    "propertyId": "name",\n    "value": "Max Mustermann",\n    "valueLanguage": "en",\n    "needsResolve": false\n  },\n  {\n    "propertyId": "avatar",\n    "value": "avatar_12kjo213asd",\n    "mimeType": "image/png",\n    "filename": "avatar",\n    "needsResolve": true\n  }\n]',
-    errorExamples: [{ status: '404', code: 'status-error', body: '{ "error": "Asset not found" }' }],
+    summary: 'Werte eines Besuchers',
+    description: 'Leere Listen oder null liefern alle Werte. Bilder kommen direkt als Base64, Dokumente als Ticket mit needsResolve: true, eingelöst über /documents.',
+    responseExample: '[\n  {\n    "propertyId": "name",\n    "value": "Max Mustermann",\n    "valueLanguage": "en",\n    "needsResolve": false\n  },\n  {\n    "propertyId": "avatar",\n    "value": "iVBORw0KGgo…",\n    "valueLanguage": "en",\n    "mimeType": "image/png",\n    "filename": "avatar",\n    "needsResolve": false\n  },\n  {\n    "propertyId": "document_1_file",\n    "value": "doc_1",\n    "valueLanguage": "en",\n    "mimeType": "application/pdf",\n    "filename": "Produktkatalog_2025",\n    "needsResolve": true\n  }\n]',
+    errorExample: { status: '404', body: RESULT_404 },
     paramInput: true,
     requestBody: '{\n  "propertiesWithLanguage": {\n    "languages": [],\n    "propertyIds": []\n  },\n  "propertiesWithoutLanguage": {\n    "propertyIds": []\n  }\n}',
   },
   {
     method: 'POST',
     path: '/Product/{itemId}/documents',
-    summary: 'Resolve file content',
-    description: 'Returns the full Base64-encoded file content for the requested document properties.',
-    responseExample: '[\n  {\n    "propertyId": "avatar",\n    "value": "iVBORw0KGgo...",\n    "filename": "avatar",\n    "valueLanguage": "en",\n    "needsResolve": false\n  }\n]',
-    errorExamples: [{ status: '404', code: 'status-error', body: '{ "error": "Asset not found" }' }],
+    summary: 'Tickets einlösen',
+    description: 'Liefert den Inhalt der angefragten Tickets als Base64. Dateiname und MIME-Typ stimmen mit /values überein.',
+    responseExample: '[\n  {\n    "propertyId": "doc_1",\n    "value": "JVBERi0xLjQ…",\n    "valueLanguage": "en",\n    "mimeType": "application/pdf",\n    "filename": "Produktkatalog_2025",\n    "needsResolve": false\n  }\n]',
+    errorExample: { status: '404', body: RESULT_404 },
     paramInput: true,
-    requestBody: '{\n  "languages": ["en"],\n  "propertyIds": []\n}',
+    requestBody: '{\n  "languages": [],\n  "propertyIds": ["doc_1"]\n}',
   },
 ];
 
-function EndpointCard({ endpoint }: { endpoint: Endpoint }) {
+function Code({ children }: { children: string }) {
+  return (
+    <pre className="overflow-x-auto bg-kamera-dunkel p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-white/90">
+      {children}
+    </pre>
+  );
+}
+
+function Abschnitt({ titel, children }: { titel: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase">{titel}</span>
+      {children}
+    </div>
+  );
+}
+
+function Methode({ method }: { method: 'GET' | 'POST' }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-[22px] w-12 shrink-0 items-center justify-center text-[11px] font-bold tracking-wide text-white',
+        method === 'GET' ? 'bg-primaer-dunkel' : 'bg-fokus',
+      )}
+    >
+      {method}
+    </span>
+  );
+}
+
+function EndpointCard({ endpoint, auth }: { endpoint: Endpoint; auth: string | null }) {
   const [open, setOpen] = useState(false);
   const [itemId, setItemId] = useState('');
   const [body, setBody] = useState(endpoint.requestBody || '');
@@ -89,155 +134,134 @@ function EndpointCard({ endpoint }: { endpoint: Endpoint }) {
     const url = API_BASE + path;
 
     try {
+      const headers: Record<string, string> = {};
+      if (auth) headers.Authorization = auth;
       const opts: RequestInit = endpoint.method === 'POST'
-        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }
-        : {};
+        ? { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body }
+        : { headers };
       const res = await fetch(url, opts);
       const text = await res.text();
       let formatted = text;
       try { formatted = JSON.stringify(JSON.parse(text), null, 2); } catch {}
-      setResult({ status: res.status, method: endpoint.method, url, body: formatted });
+      setResult({ status: res.status, method: endpoint.method, url, body: formatted || '(leer)' });
     } catch (err) {
-      setResult({ status: 0, method: endpoint.method, url, body: `Request failed: ${(err as Error).message}` });
+      setResult({ status: 0, method: endpoint.method, url, body: `Anfrage fehlgeschlagen: ${(err as Error).message}` });
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <Card padding="sm" className="overflow-hidden">
+    <li className="border-t border-linie">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-3 w-full p-3 text-left"
+        className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-grund sm:px-6"
       >
-        <ChevronRight className={`w-4 h-4 text-txt-muted flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-90' : ''}`} />
-        <span className={`px-2 py-0.5 rounded text-xs font-bold flex-shrink-0 ${
-          endpoint.method === 'GET'
-            ? 'bg-success/10 text-success border border-success/30'
-            : 'bg-blue-50 text-blue-600 border border-blue-200'
-        }`}>
-          {endpoint.method}
-        </span>
-        <span className="font-mono text-sm font-semibold text-txt-primary">{endpoint.path}</span>
-        <span className="ml-auto text-xs text-txt-muted hidden sm:inline">{endpoint.summary}</span>
+        <Methode method={endpoint.method} />
+        <code className="min-w-0 truncate font-mono text-sm font-semibold">{endpoint.path}</code>
+        <span className="ml-auto hidden text-[13px] text-text-hinweis sm:inline">{endpoint.summary}</span>
+        <span aria-hidden="true" className={cn('text-xs text-text-hinweis transition-transform', open && 'rotate-180')}>▾</span>
       </button>
 
       {open && (
-        <div className="px-4 pb-4 border-t border-border pt-3">
-          <p className="text-sm text-txt-secondary mb-3">{endpoint.description}</p>
+        <div className="flex flex-col gap-4 border-t border-linie bg-grund/50 px-5 py-5 sm:px-6">
+          <p className="text-[15px] text-text-zweit">{endpoint.description}</p>
 
           {endpoint.requestBody && (
-            <>
-              <p className="text-xs font-bold uppercase tracking-wide text-txt-muted mb-1">Request Body</p>
-              <pre className="bg-[#1e293b] text-[#e2e8f0] rounded-lg p-3 text-xs overflow-x-auto mb-3 whitespace-pre-wrap">{endpoint.requestBody}</pre>
-            </>
+            <Abschnitt titel="Request Body"><Code>{endpoint.requestBody}</Code></Abschnitt>
+          )}
+          <Abschnitt titel="Antwort 200"><Code>{endpoint.responseExample}</Code></Abschnitt>
+          {endpoint.errorExample && (
+            <Abschnitt titel={`Fehler ${endpoint.errorExample.status}`}><Code>{endpoint.errorExample.body}</Code></Abschnitt>
           )}
 
-          <p className="text-xs font-bold uppercase tracking-wide text-txt-muted mb-1">
-            Response <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-success/10 text-success border border-success/30">200 OK</span>
-          </p>
-          <pre className="bg-[#1e293b] text-[#e2e8f0] rounded-lg p-3 text-xs overflow-x-auto mb-3 whitespace-pre-wrap">{endpoint.responseExample}</pre>
-
-          {endpoint.errorExamples?.map((err, i) => (
-            <div key={i}>
-              <p className="text-xs font-bold uppercase tracking-wide text-txt-muted mb-1">
-                Error <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-warning/10 text-warning border border-warning/30">{err.status}</span>
-              </p>
-              <pre className="bg-[#1e293b] text-[#e2e8f0] rounded-lg p-3 text-xs overflow-x-auto mb-3 whitespace-pre-wrap">{err.body}</pre>
-            </div>
-          ))}
-
-          {/* Try it */}
-          <div className="mt-4 pt-3 border-t border-border">
+          <div className="flex flex-col gap-3 border-t border-linie pt-4">
             {endpoint.paramInput && (
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-xs font-semibold text-txt-muted">Item ID</span>
-                <input
-                  type="text"
-                  value={itemId}
-                  onChange={(e) => setItemId(e.target.value)}
-                  placeholder="visitorId"
-                  className="font-mono text-sm px-2 py-1.5 border border-border rounded-lg bg-bg-primary text-txt-primary w-48"
-                />
-              </div>
+              <label className="flex flex-col gap-2 text-[13px] font-semibold sm:max-w-xs">
+                Item ID
+                <Feld value={itemId} onChange={(e) => setItemId(e.target.value)} placeholder="Besucher-ID" className="font-mono" />
+              </label>
             )}
-
             {endpoint.requestBody && (
-              <div className="mb-2">
-                <span className="text-xs font-semibold text-txt-muted block mb-1">Request Body</span>
+              <label className="flex flex-col gap-2 text-[13px] font-semibold">
+                Request Body
                 <textarea
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   rows={6}
-                  className="w-full font-mono text-xs px-3 py-2 border border-border rounded-lg bg-bg-primary text-txt-primary resize-y"
+                  className="w-full resize-y rounded-none border border-linie-feld bg-flaeche px-3 py-2 font-mono text-xs font-normal"
                 />
-              </div>
+              </label>
             )}
-
-            <Button size="sm" onClick={handleTry} loading={loading} disabled={endpoint.paramInput && !itemId.trim()}>
-              <Play className="w-3.5 h-3.5" /> Testen
-            </Button>
+            <Knopf className="self-start" onClick={handleTry} laedt={loading} disabled={endpoint.paramInput && !itemId.trim()}>
+              Testen
+            </Knopf>
 
             {result && (
-              <div className="mt-3 border border-border rounded-lg overflow-hidden">
-                <div className="flex items-center gap-2 px-3 py-2 bg-bg-surface border-b border-border">
-                  <span className={`px-1.5 py-0.5 rounded text-xs font-bold ${
-                    result.status === 200
-                      ? 'bg-success/10 text-success border border-success/30'
-                      : result.status === 404
-                        ? 'bg-warning/10 text-warning border border-warning/30'
-                        : 'bg-error/10 text-error border border-error/30'
-                  }`}>
-                    {result.status || 'ERR'} {result.status === 200 ? 'OK' : 'Error'}
+              <div className="flex flex-col">
+                <div className="flex flex-wrap items-center gap-2 bg-flaeche px-3 py-2 shadow-flaeche">
+                  <span
+                    className={cn(
+                      'inline-flex h-[22px] items-center px-2 text-[11px] font-bold text-white',
+                      result.status >= 200 && result.status < 300 ? 'bg-primaer-dunkel' : 'bg-fehler',
+                    )}
+                  >
+                    {result.status || 'ERR'}
                   </span>
-                  <span className="text-xs text-txt-muted">{result.method} {result.url}</span>
+                  <code className="min-w-0 truncate font-mono text-xs text-text-hinweis">{result.method} {result.url}</code>
                 </div>
-                <pre className="bg-[#1e293b] text-[#e2e8f0] p-3 text-xs overflow-x-auto whitespace-pre-wrap m-0 rounded-none">{result.body}</pre>
+                <Code>{result.body}</Code>
               </div>
             )}
           </div>
         </div>
       )}
-    </Card>
+    </li>
   );
 }
 
 export default function ApiDocs() {
-  const [copied, setCopied] = useState(false);
   const baseUrl = window.location.origin + API_BASE + '/';
-
-  function handleCopy() {
-    navigator.clipboard.writeText(baseUrl).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  }
+  const [user, setUser] = useState('');
+  const [pass, setPass] = useState('');
+  const auth = user || pass ? `Basic ${btoa(`${user}:${pass}`)}` : null;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <BookOpen className="w-6 h-6 text-accent" />
-        <h1 className="text-2xl font-semibold text-txt-primary">Connector API</h1>
+    <>
+      <div className="flex flex-col gap-2">
+        <Ueberschrift>Connector-API</Ueberschrift>
+        <p className="text-[15px] text-text-zweit">
+          DTI Connector, Spezifikation 1.0.0. Ist auf dem Server <code className="font-mono text-sm">CONNECTOR_USER</code> gesetzt,
+          verlangen alle Aufrufe außer <code className="font-mono text-sm">/health</code> Basic Auth.
+        </p>
       </div>
-      <p className="text-sm text-txt-secondary">REST API im Connector-Muster. Alle Endpunkte sind öffentlich (kein Login erforderlich).</p>
 
-      {/* Base URL */}
-      <Card padding="md">
-        <p className="text-xs font-bold uppercase tracking-wide text-txt-muted mb-2">Base URL</p>
-        <div className="flex items-center gap-2 bg-[#1e293b] rounded-lg px-3 py-2">
-          <code className="text-sm text-[#e2e8f0] break-all flex-1">{baseUrl}</code>
-          <button onClick={handleCopy} className="p-1.5 rounded text-[#94a3b8] hover:text-[#e2e8f0] hover:bg-white/10 transition-colors flex-shrink-0">
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-          </button>
+      <Flaeche className="grid gap-5 p-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-8">
+        <Abschnitt titel="Basis-URL">
+          <span className="min-w-0 break-all"><Monowert wert={baseUrl} /></span>
+        </Abschnitt>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-2 text-[13px] font-semibold">
+            Benutzer (zum Testen)
+            <Feld value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />
+          </label>
+          <label className="flex flex-col gap-2 text-[13px] font-semibold">
+            Passwort
+            <Feld type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="off" />
+          </label>
         </div>
-      </Card>
+      </Flaeche>
 
-      {/* Endpoints */}
-      <h2 className="text-lg font-semibold text-txt-primary mt-2">Endpoints</h2>
-      {ENDPOINTS.map((ep, i) => (
-        <EndpointCard key={i} endpoint={ep} />
-      ))}
-    </div>
+      <Flaeche>
+        <h2 className="px-5 py-4 text-lg font-bold sm:px-6">Endpunkte</h2>
+        <ul>
+          {ENDPOINTS.map((ep) => (
+            <EndpointCard key={ep.path} endpoint={ep} auth={auth} />
+          ))}
+        </ul>
+      </Flaeche>
+    </>
   );
 }

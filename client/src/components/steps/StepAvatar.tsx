@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Wand2, RefreshCw } from 'lucide-react';
-import { Button, Card } from '../ui';
+import { Fehlerhinweis, Flaeche, Knopf, cn } from '../../bausteine/basis';
 import { api } from '../../services/api';
 
 interface StepAvatarProps {
@@ -11,7 +10,6 @@ interface StepAvatarProps {
 interface ConfigCategory {
   key: string;
   label: string;
-  emoji: string;
   options: { label: string; value: string }[];
 }
 
@@ -19,7 +17,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'gender',
     label: 'Geschlecht',
-    emoji: '👤',
     options: [
       { label: 'Männlich', value: 'male person' },
       { label: 'Weiblich', value: 'female person' },
@@ -29,7 +26,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'age',
     label: 'Alter',
-    emoji: '🎂',
     options: [
       { label: '20-30', value: 'young adult in their twenties' },
       { label: '30-40', value: 'adult in their thirties' },
@@ -41,7 +37,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'hair_style',
     label: 'Frisur',
-    emoji: '✂️',
     options: [
       { label: 'Kurz', value: 'short hair' },
       { label: 'Mittellang', value: 'medium-length hair' },
@@ -54,7 +49,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'hair_color',
     label: 'Haarfarbe',
-    emoji: '💇',
     options: [
       { label: 'Blond', value: 'blonde hair' },
       { label: 'Braun', value: 'brown hair' },
@@ -66,7 +60,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'face_shape',
     label: 'Gesichtsform',
-    emoji: '🔲',
     options: [
       { label: 'Oval', value: 'oval face shape' },
       { label: 'Rund', value: 'round face shape' },
@@ -77,7 +70,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'facial_hair',
     label: 'Bart',
-    emoji: '🧔',
     options: [
       { label: 'Kein Bart', value: 'clean-shaven, no facial hair' },
       { label: 'Dreitagebart', value: 'stubble beard' },
@@ -89,7 +81,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'glasses',
     label: 'Brille',
-    emoji: '👓',
     options: [
       { label: 'Keine Brille', value: 'no glasses' },
       { label: 'Brille', value: 'wearing glasses' },
@@ -99,7 +90,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'eye_color',
     label: 'Augenfarbe',
-    emoji: '👁️',
     options: [
       { label: 'Braun', value: 'brown eyes' },
       { label: 'Blau', value: 'blue eyes' },
@@ -111,7 +101,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'clothing',
     label: 'Kleidung',
-    emoji: '👔',
     options: [
       { label: 'Anzug & Krawatte', value: 'wearing a professional suit and tie' },
       { label: 'Business Casual', value: 'wearing business casual clothing, button shirt' },
@@ -124,7 +113,6 @@ const AVATAR_CONFIG: ConfigCategory[] = [
   {
     key: 'build',
     label: 'Statur',
-    emoji: '🏋️',
     options: [
       { label: 'Schlank', value: 'slim build' },
       { label: 'Normal', value: 'average build' },
@@ -170,89 +158,75 @@ export default function StepAvatar({ identifier, onComplete }: StepAvatarProps) 
 
   return (
     <div className="flex flex-col gap-4">
-      {error && (
-        <div className="p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm">
-          {error}
-        </div>
-      )}
+      {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
 
-      {/* Avatar preview */}
       {avatarUrl && (
-        <Card padding="md">
-          <img
-            src={avatarUrl}
-            alt="Generierter Avatar"
-            className="w-full max-w-xs mx-auto rounded-xl shadow-glow"
+        <Flaeche className="flex justify-center p-5">
+          <img src={avatarUrl} alt="Generierter Avatar" className="w-full max-w-xs" />
+        </Flaeche>
+      )}
+
+      {/* Konfigurator: eine Flaeche, je Merkmal eine Reihe runder Auswahlknoepfe. */}
+      <Flaeche>
+        <h2 className="px-5 py-4 text-lg font-bold sm:px-6">Avatar gestalten</h2>
+        {AVATAR_CONFIG.map(category => (
+          <div key={category.key} role="group" aria-label={category.label} className="flex flex-col gap-2.5 border-t border-linie px-6 py-4 sm:px-8">
+            <h3 className="text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase">{category.label}</h3>
+            <div className="flex flex-wrap gap-2">
+              {category.options.map(opt => {
+                const isSelected = selections[category.key] === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => selectOption(category.key, opt.value)}
+                    className={cn(
+                      'h-9 rounded-full px-4 text-sm font-semibold transition-colors',
+                      isSelected
+                        ? 'bg-text text-white'
+                        : 'border border-linie-feld bg-flaeche text-text-zweit hover:border-text hover:text-text',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        <label className="flex flex-col gap-2.5 border-t border-linie px-6 py-4 sm:px-8">
+          <span className="text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase">Besonderheiten</span>
+          <textarea
+            value={freeText}
+            onChange={(e) => setFreeText(e.target.value)}
+            placeholder="z. B. Sommersprossen, markantes Kinn, freundliches Lächeln"
+            rows={2}
+            className="w-full resize-none rounded-none border border-linie-feld bg-flaeche px-3 py-2.5 text-[15px] text-text placeholder:text-text-hinweis"
           />
-        </Card>
-      )}
+        </label>
+      </Flaeche>
 
-      {/* Configurator */}
-      {AVATAR_CONFIG.map(category => (
-        <Card key={category.key} padding="md">
-          <div className="flex items-center gap-2 mb-3">
-            <span className="text-lg">{category.emoji}</span>
-            <h3 className="font-semibold text-txt-primary text-sm">{category.label}</h3>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {category.options.map(opt => {
-              const isSelected = selections[category.key] === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => selectOption(category.key, opt.value)}
-                  className={`px-3 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
-                    isSelected
-                      ? 'bg-accent text-white shadow-glow'
-                      : 'bg-bg-surface border border-border text-txt-secondary hover:border-accent hover:text-txt-primary'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-      ))}
-
-      {/* Free text */}
-      <Card padding="md">
-        <div className="flex items-center gap-2 mb-3">
-          <span className="text-lg">✏️</span>
-          <h3 className="font-semibold text-txt-primary text-sm">Besonderheiten</h3>
-        </div>
-        <textarea
-          value={freeText}
-          onChange={(e) => setFreeText(e.target.value)}
-          placeholder="z.B. Sommersprossen, Narbe, markantes Kinn, freundliches Lächeln..."
-          rows={2}
-          className="w-full px-4 py-3 bg-bg-input border border-border rounded-lg text-txt-primary placeholder:text-txt-muted focus:outline-none focus:ring-1 focus:border-accent focus:ring-accent transition-colors resize-none"
-        />
-      </Card>
-
-      {/* Actions */}
-      {avatarUrl ? (
-        <div className="flex gap-3">
-          <Button variant="ghost" fullWidth onClick={handleGenerate} loading={generating}>
-            <RefreshCw className="w-4 h-4" /> Neu generieren
-          </Button>
-          <Button fullWidth onClick={() => onComplete(avatarUrl)}>
-            Weiter
-          </Button>
-        </div>
-      ) : (
-        <Button fullWidth onClick={handleGenerate} loading={generating}>
-          <Wand2 className="w-5 h-5" /> Avatar generieren
-        </Button>
-      )}
-
-      {/* Skip option */}
-      {!avatarUrl && (
-        <Button variant="ghost" fullWidth onClick={() => onComplete('')}>
-          Ohne Avatar fortfahren
-        </Button>
-      )}
+      <div className="flex flex-wrap justify-end gap-3 max-sm:flex-col-reverse max-sm:[&>*]:w-full">
+        {avatarUrl ? (
+          <>
+            <Knopf art="rand" onClick={handleGenerate} laedt={generating}>
+              Neu generieren
+            </Knopf>
+            <Knopf onClick={() => onComplete(avatarUrl)}>Weiter</Knopf>
+          </>
+        ) : (
+          <>
+            <Knopf art="rand" onClick={() => onComplete('')}>
+              Ohne Avatar weiter
+            </Knopf>
+            <Knopf onClick={handleGenerate} laedt={generating}>
+              {generating ? 'Avatar wird erzeugt …' : 'Avatar generieren'}
+            </Knopf>
+          </>
+        )}
+      </div>
     </div>
   );
 }

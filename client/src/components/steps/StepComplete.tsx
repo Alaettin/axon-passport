@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { CheckCircle2, UserPlus, Building2, Mail, Phone } from 'lucide-react';
-import { Button, Card } from '../ui';
+import { Flaeche, Knopf, Monowert, Ueberschrift, Zustand } from '../../bausteine/basis';
 import { api } from '../../services/api';
 import type { VisitorFull } from '../../types';
 
@@ -20,119 +19,79 @@ export default function StepComplete({ identifier, onReset }: StepCompleteProps)
       .finally(() => setLoading(false));
   }, [identifier]);
 
-  if (loading) {
+  if (!loading && !visitor) {
     return (
-      <Card padding="lg">
-        <div className="flex items-center justify-center gap-2 py-8 text-txt-secondary">
-          <div className="w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-          Lade Zusammenfassung...
-        </div>
-      </Card>
-    );
-  }
-
-  if (!visitor) {
-    return (
-      <Card padding="lg">
-        <p className="text-center text-txt-secondary">Besucher nicht gefunden.</p>
-        <Button fullWidth onClick={onReset} className="mt-4">
+      <Flaeche className="flex flex-col gap-5 p-6 sm:p-8">
+        <p className="text-[15px] text-text-zweit">Besucher nicht gefunden.</p>
+        <Knopf className="self-start max-sm:self-stretch" onClick={onReset}>
           Neuen Besucher erfassen
-        </Button>
-      </Card>
+        </Knopf>
+      </Flaeche>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Success header */}
-      <div className="flex flex-col items-center gap-2 py-4">
-        <CheckCircle2 className="w-16 h-16 text-success" />
-        <h2 className="text-xl font-semibold text-txt-primary">Erfassung abgeschlossen</h2>
-      </div>
+    <Zustand laedt={loading} fehler={null}>
+      {visitor && (
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold tracking-[0.14em] text-primaer-dunkel uppercase">Abgeschlossen</span>
+            <Ueberschrift>Erfassung gespeichert</Ueberschrift>
+          </div>
 
-      {/* Visitor info */}
-      <Card padding="lg">
-        <div className="flex flex-col items-center gap-4">
-          {/* Avatar */}
-          {visitor.avatar_path && (
-            <img
-              src={`/api/storage/avatars/${identifier}.png`}
-              alt="Avatar"
-              className="w-24 h-24 rounded-full shadow-glow object-cover"
-            />
+          <Flaeche className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
+            {visitor.avatar_path && (
+              <img
+                src={`/api/storage/avatars/${identifier}.png`}
+                alt="Avatar"
+                className="size-24 shrink-0 object-cover"
+              />
+            )}
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 className="text-2xl font-bold tracking-[-0.01em]">{visitor.name || identifier}</h2>
+              {(visitor.position || visitor.company) && (
+                <p className="text-[15px] text-text-zweit">{[visitor.position, visitor.company].filter(Boolean).join(', ')}</p>
+              )}
+              {visitor.email && <p className="text-sm text-text-zweit">{visitor.email}</p>}
+              {visitor.phone && <p className="text-sm text-text-zweit">{visitor.phone}</p>}
+              <span className="mt-1 text-text-hinweis"><Monowert wert={identifier} /></span>
+            </div>
+          </Flaeche>
+
+          {(visitor.documents.length > 0 || visitor.contacts.length > 0) && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Liste titel="Dokumente" eintraege={visitor.documents.map(d => d.name)} />
+              <Liste
+                titel="Ansprechpartner"
+                eintraege={visitor.contacts.map(c => (c.role ? `${c.name}, ${c.role}` : c.name))}
+              />
+            </div>
           )}
 
-          {/* Name + Company */}
-          <div className="text-center">
-            <h3 className="text-lg font-semibold text-txt-primary">
-              {visitor.name || identifier}
-            </h3>
-            {visitor.company && (
-              <div className="flex items-center justify-center gap-1 text-txt-secondary mt-1">
-                <Building2 className="w-4 h-4" />
-                {visitor.company}
-              </div>
-            )}
-            {visitor.position && (
-              <p className="text-sm text-txt-muted">{visitor.position}</p>
-            )}
-          </div>
-
-          {/* Contact details */}
-          <div className="flex flex-col gap-1 w-full">
-            {visitor.email && (
-              <div className="flex items-center gap-2 text-sm text-txt-secondary">
-                <Mail className="w-4 h-4 flex-shrink-0" />
-                {visitor.email}
-              </div>
-            )}
-            {visitor.phone && (
-              <div className="flex items-center gap-2 text-sm text-txt-secondary">
-                <Phone className="w-4 h-4 flex-shrink-0" />
-                {visitor.phone}
-              </div>
-            )}
-          </div>
+          <Knopf className="self-end max-sm:self-stretch" onClick={onReset}>
+            Neuen Besucher erfassen
+          </Knopf>
         </div>
-      </Card>
-
-      {/* Assigned documents */}
-      {visitor.documents.length > 0 && (
-        <Card padding="md">
-          <h4 className="text-sm font-medium text-txt-secondary mb-2">
-            Zugewiesene Dokumente ({visitor.documents.length})
-          </h4>
-          <div className="flex flex-col gap-1">
-            {visitor.documents.map(doc => (
-              <p key={doc.id} className="text-sm text-txt-primary">{doc.name}</p>
-            ))}
-          </div>
-        </Card>
       )}
+    </Zustand>
+  );
+}
 
-      {/* Assigned contacts */}
-      {visitor.contacts.length > 0 && (
-        <Card padding="md">
-          <h4 className="text-sm font-medium text-txt-secondary mb-2">
-            Zugewiesene Ansprechpartner ({visitor.contacts.length})
-          </h4>
-          <div className="flex flex-col gap-1">
-            {visitor.contacts.map(contact => (
-              <div key={contact.id} className="text-sm">
-                <span className="text-txt-primary">{contact.name}</span>
-                {contact.role && (
-                  <span className="text-txt-muted"> — {contact.role}</span>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
+function Liste({ titel, eintraege }: { titel: string; eintraege: string[] }) {
+  return (
+    <Flaeche>
+      <h3 className="px-5 py-3.5 text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase">
+        {titel} ({eintraege.length})
+      </h3>
+      {eintraege.length === 0 ? (
+        <p className="border-t border-linie px-5 py-3 text-sm text-text-hinweis">Keine</p>
+      ) : (
+        <ul>
+          {eintraege.map((e, i) => (
+            <li key={i} className="border-t border-linie px-5 py-3 text-[15px]">{e}</li>
+          ))}
+        </ul>
       )}
-
-      {/* Reset button */}
-      <Button fullWidth onClick={onReset}>
-        <UserPlus className="w-5 h-5" /> Neuen Besucher erfassen
-      </Button>
-    </div>
+    </Flaeche>
   );
 }

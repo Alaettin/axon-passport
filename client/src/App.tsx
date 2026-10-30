@@ -1,9 +1,12 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import AppShell from './components/layout/AppShell';
+import Rahmen from './layout/Rahmen';
 import Capture from './pages/Capture';
-import Admin from './pages/Admin';
 import ApiDocs from './pages/ApiDocs';
 import Login from './pages/Login';
+import AdminVisitors from './components/admin/AdminVisitors';
+import AdminDocuments from './components/admin/AdminDocuments';
+import AdminContacts from './components/admin/AdminContacts';
+import AdminSettings from './components/admin/AdminSettings';
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const token = localStorage.getItem('auth_token');
@@ -18,13 +21,18 @@ export default function App() {
       <Route
         element={
           <AuthGuard>
-            <AppShell />
+            <Rahmen />
           </AuthGuard>
         }
       >
         <Route path="/" element={<Capture />} />
-        <Route path="/admin" element={<Admin />} />
+        <Route path="/besucher" element={<AdminVisitors />} />
+        <Route path="/dokumente" element={<AdminDocuments />} />
+        <Route path="/kontakte" element={<AdminContacts />} />
+        <Route path="/einstellungen" element={<AdminSettings />} />
         <Route path="/api-docs" element={<ApiDocs />} />
+        {/* Alte Adresse des Backoffice, fuer Lesezeichen. */}
+        <Route path="/admin" element={<Navigate to="/besucher" replace />} />
       </Route>
     </Routes>
   );
