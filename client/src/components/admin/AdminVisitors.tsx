@@ -3,9 +3,36 @@ import {
   Eingabe, Feld, Fehlerhinweis, Flaeche, Knopf, Kopfzelle, Monowert, Reihe, Tabellenflaeche, Ueberschrift, Zelle, Zustand,
 } from '../../bausteine/basis';
 import { Auswahlliste } from '../../bausteine/auswahl';
+import { Blaetterleiste, useBlaettern } from '../../bausteine/blaettern';
 import { Rueckfrage } from '../../bausteine/dialog';
 import { api } from '../../services/api';
 import type { Visitor, VisitorFull, Document, Contact } from '../../types';
+
+const FELDER = [
+  'name', 'company', 'position', 'address', 'email', 'phone', 'website', 'notes',
+  'weather_enabled', 'news_enabled', 'axon_community',
+] as const;
+
+/** Formularwerte aus dem geladenen Besucher. Auch Grundlage fuer "ungespeichert". */
+function ausgangswerte(visitor: VisitorFull): Partial<Visitor> {
+  return {
+    name: visitor.name || '',
+    company: visitor.company || '',
+    position: visitor.position || '',
+    address: visitor.address || '',
+    email: visitor.email || '',
+    phone: visitor.phone || '',
+    website: visitor.website || '',
+    notes: visitor.notes || '',
+    weather_enabled: String(visitor.weather_enabled ?? '1'),
+    news_enabled: String(visitor.news_enabled ?? '1'),
+    axon_community: String(visitor.axon_community ?? '0'),
+  };
+}
+
+function gleicheMenge(a: Set<number>, b: number[]): boolean {
+  return a.size === b.length && b.every((id) => a.has(id));
+}
 
 export default function AdminVisitors() {
   const [visitors, setVisitors] = useState<Visitor[]>([]);
@@ -21,8 +48,16 @@ export default function AdminVisitors() {
   const [selectedContactIds, setSelectedContactIds] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const { seite, zuSeite, sichtbar, gesamt } = useBlaettern(visitors);
 
   useEffect(() => { loadVisitors(); }, []);
+
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 4000);
+    return () => clearTimeout(t);
+  }, [saved]);
 
   async function loadVisitors() {
     try {
@@ -37,6 +72,7 @@ export default function AdminVisitors() {
   }
 
   async function handleSearch() {
+    zuSeite(1);
     setLoading(true);
     await loadVisitors();
   }
@@ -53,19 +89,7 @@ export default function AdminVisitors() {
       setAllContacts(contactsResult.contacts);
       setSelectedDocIds(new Set(visitor.documents.map(d => d.id)));
       setSelectedContactIds(new Set(visitor.contacts.map(c => c.id)));
-      setEditData({
-        name: visitor.name || '',
-        company: visitor.company || '',
-        position: visitor.position || '',
-        address: visitor.address || '',
-        email: visitor.email || '',
-        phone: visitor.phone || '',
-        website: visitor.website || '',
-        notes: visitor.notes || '',
-        weather_enabled: visitor.weather_enabled ?? '1',
-        news_enabled: visitor.news_enabled ?? '1',
-        axon_community: visitor.axon_community ?? '0',
-      });
+      setEditData(ausgangswerte(visitor));
     } catch (err) {
       console.error(err);
       setError('Fehler beim Laden des Besuchers.');
@@ -92,10 +116,12 @@ export default function AdminVisitors() {
     if (!selectedVisitor) return;
     setSaving(true);
     setError(null);
+    setSaved(false);
     try {
       await api.adminUpdateVisitor(selectedVisitor.id, editData);
       await api.saveSelections(selectedVisitor.id, [...selectedDocIds], [...selectedContactIds]);
       await openDetail(selectedVisitor.id);
+      setSaved(true);
     } catch (err) {
       console.error(err);
       setError('Fehler beim Speichern.');
@@ -147,9 +173,20 @@ export default function AdminVisitors() {
 
   // Detail view
   if (selectedVisitor) {
+    // Abgeleitet aus geladenem Stand und Formular, nicht nachgehalten.
+    const start = ausgangswerte(selectedVisitor);
+    const ungespeichert =
+      FELDER.some((f) => String(editData[f] ?? '') !== String(start[f] ?? '')) ||
+      !gleicheMenge(selectedDocIds, selectedVisitor.documents.map((d) => d.id)) ||
+      !gleicheMenge(selectedContactIds, selectedVisitor.contacts.map((c) => c.id));
+
     return (
       <>
-        <Knopf art="still" className="-ml-3 self-start" onClick={() => setSelectedVisitor(null)}>
+        <Knopf
+          art="still"
+          className="-ml-3 self-start"
+          onClick={() => { setSelectedVisitor(null); setSaved(false); setError(null); loadVisitors(); }}
+        >
           ← Alle Besucher
         </Knopf>
 
@@ -157,8 +194,6 @@ export default function AdminVisitors() {
           <Ueberschrift>{selectedVisitor.name || selectedVisitor.id}</Ueberschrift>
           <span className="text-text-hinweis"><Monowert wert={selectedVisitor.id} /></span>
         </div>
-
-        {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
 
         {(selectedVisitor.avatar_path || selectedVisitor.business_card_path) && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -235,11 +270,20 @@ export default function AdminVisitors() {
           leerText="Keine aktiven Ansprechpartner."
         />
 
-        <div className="flex flex-wrap justify-between gap-3 max-sm:flex-col-reverse">
+        {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
           <Knopf art="rand" onClick={() => setDeleteTarget({ id: selectedVisitor.id, name: selectedVisitor.name })}>
             Besucher löschen
           </Knopf>
-          <Knopf onClick={handleSave} laedt={saving}>Speichern</Knopf>
+          <div className="flex flex-wrap items-center justify-end gap-4 max-sm:flex-col-reverse max-sm:items-stretch">
+            {/* role="status" meldet beides auch Bildschirmlesern. */}
+            <span role="status" className="text-sm font-semibold max-sm:text-center">
+              {saved && !ungespeichert && <span className="text-primaer-dunkel">Änderungen gespeichert.</span>}
+              {ungespeichert && <span className="text-text-hinweis">Nicht gespeicherte Änderungen</span>}
+            </span>
+            <Knopf onClick={handleSave} laedt={saving} disabled={!ungespeichert}>Speichern</Knopf>
+          </div>
         </div>
 
         {loeschDialog}
@@ -290,7 +334,7 @@ export default function AdminVisitors() {
               </tr>
             </thead>
             <tbody className="max-sm:block">
-              {visitors.map(v => (
+              {sichtbar.map(v => (
                 <Reihe key={v.id} className="sm:hover:bg-grund">
                   <Zelle>
                     <button type="button" onClick={() => openDetail(v.id)} className="flex min-w-0 items-center gap-3 text-left">
@@ -322,6 +366,7 @@ export default function AdminVisitors() {
             </tbody>
           </table>
         </Tabellenflaeche>
+        <Blaetterleiste seite={seite} gesamt={gesamt} aufSeite={zuSeite} />
       </Zustand>
     </>
   );
