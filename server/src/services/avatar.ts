@@ -38,17 +38,21 @@ export async function generateAvatar(
 
   const prompt = `A 3D rendered headshot of a ${personDescription}.${extras} The person is smiling warmly at the camera. Soft studio lighting, solid teal background color. Rendered in a warm, approachable 3D animation style similar to Disney or DreamWorks characters with smooth skin and expressive eyes. The image must contain absolutely nothing else — no color palette, no Farbpalette, no swatches, no color dots, no text, no icons, no shapes, no decorative elements, no borders, no frames, no UI anywhere in the image. Just the person on the plain background, nothing else.`;
 
+  // OpenAI legt Bildmodelle still (gpt-image-1 seit Herbst 2026: "does not exist").
+  // Umstellen ueber OPENAI_IMAGE_MODEL in der .env, ohne neuen Build.
+  // medium statt high: gemessen 32 s statt 93 s bei kaum sichtbarem Unterschied.
+  const model = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2';
   const response = await getOpenAI().images.generate({
-    model: 'gpt-image-1',
+    model,
     prompt,
     size: '1024x1024',
-    quality: 'high',
+    quality: 'medium',
     n: 1,
   }, { timeout: await getSetting('avatar_timeout', 60) * 1000 });
 
   const b64 = response.data?.[0]?.b64_json;
   if (!b64) {
-    throw new Error('gpt-image-1 returned no image data');
+    throw new Error(`${model} returned no image data`);
   }
   const imageBuffer = Buffer.from(b64, 'base64');
 

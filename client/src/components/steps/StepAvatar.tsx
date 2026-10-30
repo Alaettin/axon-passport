@@ -150,7 +150,8 @@ export default function StepAvatar({ identifier, onComplete }: StepAvatarProps) 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       console.error('Avatar generation error:', err);
-      setError('Avatar-Generierung fehlgeschlagen. Bitte erneut versuchen.');
+      // Die Meldung des Servers nennt die Ursache, z. B. ein stillgelegtes Modell.
+      setError(err instanceof Error && err.message ? err.message : 'Avatar-Erzeugung fehlgeschlagen. Bitte erneut versuchen.');
     } finally {
       setGenerating(false);
     }

@@ -189,7 +189,9 @@ router.post('/api/visitors/:id/avatar', async (req, res) => {
     res.json({ avatarUrl: `/api/storage/avatars/${req.params.id}.png`, prompt });
   } catch (err) {
     console.error('Generate avatar error:', err);
-    res.status(500).json({ error: 'Avatar generation failed' });
+    // Die Ursache mitgeben (z. B. stillgelegtes Modell, Zeitlimit), sonst sieht man am Stand nur "fehlgeschlagen".
+    const ursache = err instanceof Error ? err.message : String(err);
+    res.status(500).json({ error: `Avatar-Erzeugung fehlgeschlagen: ${ursache}` });
   }
 });
 
