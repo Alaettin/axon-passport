@@ -247,7 +247,7 @@ export default function AdminVisitors() {
 
         <Flaeche>
           <h2 className="px-6 py-4 text-lg font-bold sm:px-8">Hierarchie im Connector</h2>
-          <Ankreuzen
+          <Schalter
             an={editData.axon_community === '1' || editData.axon_community === 1}
             aufWechsel={(an) => setEditData(prev => ({ ...prev, axon_community: an ? '1' : '0' }))}
             titel="AxonCommunity"
@@ -257,10 +257,19 @@ export default function AdminVisitors() {
 
         <Auswahlliste
           titel="Dokumente"
-          punkte={allDocuments.filter(d => d.active).map(d => ({ id: d.id, titel: d.name, unter: d.category ?? undefined }))}
-          gewaehlt={selectedDocIds}
+          punkte={allDocuments.filter(d => d.active && d.axon !== '1').map(d => ({ id: d.id, titel: d.name, unter: d.category ?? undefined }))}
+          gewaehlt={new Set([...selectedDocIds].filter(id => allDocuments.some(d => d.id === id && d.axon !== '1')))}
           aufWechsel={toggleDoc}
           leerText="Keine aktiven Dokumente."
+        />
+
+        {/* AXON-Dokumente: nur hier zuweisbar, nicht in der Erfassung. Gleiche Auswahl, eigene Liste. */}
+        <Auswahlliste
+          titel="AXON-Dokumente"
+          punkte={allDocuments.filter(d => d.active && d.axon === '1').map(d => ({ id: d.id, titel: d.name, unter: d.category ?? undefined }))}
+          gewaehlt={new Set([...selectedDocIds].filter(id => allDocuments.some(d => d.id === id && d.axon === '1')))}
+          aufWechsel={toggleDoc}
+          leerText="Keine aktiven AXON-Dokumente."
         />
 
         <Auswahlliste
@@ -383,34 +392,6 @@ function Bild({ titel, src }: { titel: string; src: string }) {
       <span className="text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase">{titel}</span>
       <img src={src} alt={titel} className="w-full" />
     </Flaeche>
-  );
-}
-
-/** Haekchenfeld als ganze Zeile, eckig wie in der Auswahlliste. */
-function Ankreuzen({ an, aufWechsel, titel, text }: { an: boolean; aufWechsel: (an: boolean) => void; titel: string; text: string }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={an}
-      onClick={() => aufWechsel(!an)}
-      className="flex w-full items-center gap-4 border-t border-linie px-6 py-4 text-left sm:px-8"
-    >
-      <span
-        aria-hidden="true"
-        className={`flex size-5 shrink-0 items-center justify-center border ${an ? 'border-primaer bg-primaer text-white' : 'border-linie-feld bg-flaeche'}`}
-      >
-        {an && (
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 6L9 17l-5-5" />
-          </svg>
-        )}
-      </span>
-      <span className="flex flex-col">
-        <span className="text-[15px] font-semibold">{titel}</span>
-        <span className="text-[13px] text-text-hinweis">{text}</span>
-      </span>
-    </button>
   );
 }
 

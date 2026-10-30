@@ -95,14 +95,15 @@ export const api = {
   },
 
   // Admin
-  adminGetDocuments() {
-    return request<{ documents: Document[] }>('/admin/documents');
+  adminGetDocuments(art?: 'standard' | 'axon') {
+    return request<{ documents: Document[] }>(`/admin/documents${art ? `?art=${art}` : ''}`);
   },
-  adminCreateDocument(file: File, name: string, category: string) {
+  adminCreateDocument(file: File, name: string, category: string, axon = false) {
     const form = new FormData();
     form.append('file', file);
     form.append('name', name);
     form.append('category', category);
+    if (axon) form.append('axon', '1');
     return request<Document>('/admin/documents', { method: 'POST', body: form });
   },
   adminUpdateDocument(id: number, data: Partial<Document>) {

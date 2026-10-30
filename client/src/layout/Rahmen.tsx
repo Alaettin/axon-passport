@@ -20,6 +20,7 @@ const REITER: Reiter[] = [
   { pfad: '/', text: 'Erfassung', genau: true },
   { pfad: '/besucher', text: 'Besucher' },
   { pfad: '/dokumente', text: 'Dokumente' },
+  { pfad: '/axon-dokumente', text: 'AXON-Dokumente' },
   { pfad: '/kontakte', text: 'Kontakte' },
   { pfad: '/nutzer', text: 'Nutzer' },
   { pfad: '/einstellungen', text: 'Einstellungen' },

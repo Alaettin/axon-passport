@@ -7,7 +7,13 @@ import { Symbolknopf, Symbolreihe } from '../../bausteine/symbole';
 import { api } from '../../services/api';
 import type { Document } from '../../types';
 
-export default function AdminDocuments() {
+/**
+ * Dokumente und AXON-Dokumente: dieselbe Seite, getrennt ueber `art`.
+ * AXON-Dokumente erscheinen im Connector als axon_<n> und nicht in der Erfassung.
+ */
+export default function AdminDocuments({ art = 'standard' }: { art?: 'standard' | 'axon' }) {
+  const axon = art === 'axon';
+  const wort = axon ? 'AXON-Dokument' : 'Dokument';
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -24,7 +30,7 @@ export default function AdminDocuments() {
 
   async function loadDocuments() {
     try {
-      const result = await api.adminGetDocuments();
+      const result = await api.adminGetDocuments(art);
       setDocuments(result.documents);
     } catch (err) {
       console.error(err);
@@ -60,7 +66,7 @@ export default function AdminDocuments() {
       } else {
         // Create: file required
         if (!formFile) { setSaving(false); return; }
-        await api.adminCreateDocument(formFile, formName || formFile.name, formCategory);
+        await api.adminCreateDocument(formFile, formName || formFile.name, formCategory, axon);
       }
       resetForm();
       await loadDocuments();
@@ -99,15 +105,15 @@ export default function AdminDocuments() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Ueberschrift>Dokumente</Ueberschrift>
-        <Knopf onClick={() => { resetForm(); setShowForm(!showForm); }}>Dokument hochladen</Knopf>
+        <Ueberschrift>{wort}e</Ueberschrift>
+        <Knopf onClick={() => { resetForm(); setShowForm(!showForm); }}>{wort} hochladen</Knopf>
       </div>
 
       {error && <Fehlerhinweis>{error}</Fehlerhinweis>}
 
       {showForm && (
         <Flaeche className="flex flex-col gap-4.5 p-6 sm:p-8">
-          <h2 className="text-xl font-bold">{editingId ? 'Dokument bearbeiten' : 'Neues Dokument'}</h2>
+          <h2 className="text-xl font-bold">{editingId ? `${wort} bearbeiten` : `Neues ${wort}`}</h2>
           {!editingId && (
             <div className="flex flex-wrap items-center gap-3">
               {/* Feld sr-only, das Label traegt das Aussehen: den Text des Browsers erreicht kein CSS. */}
@@ -145,7 +151,7 @@ export default function AdminDocuments() {
         </Flaeche>
       )}
 
-      <Zustand laedt={loading} fehler={null} leer={documents.length === 0} leerText="Noch keine Dokumente hochgeladen.">
+      <Zustand laedt={loading} fehler={null} leer={documents.length === 0} leerText={`Noch keine ${wort}e hochgeladen.`}>
         <Tabellenflaeche>
           <table className="w-full border-collapse text-sm max-sm:block sm:min-w-[680px]">
             <thead className="max-sm:hidden">
@@ -192,7 +198,7 @@ export default function AdminDocuments() {
       <Rueckfrage
         offen={deleteTarget !== null}
         aufOffen={(o) => { if (!o) setDeleteTarget(null); }}
-        titel="Dokument löschen"
+        titel={`${wort} löschen`}
         bestaetigenText="Löschen"
         art="gefahr"
         laeuft={deleting}

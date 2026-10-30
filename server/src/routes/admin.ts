@@ -22,10 +22,16 @@ function flag(value: unknown, fallback: boolean): '1' | '0' {
 
 // ── DOCUMENTS ──
 
-router.get('/api/admin/documents', async (_req, res) => {
+// Normale Dokumente und AXON-Dokumente liegen in derselben Tabelle, getrennt ueber `axon`.
+const NUR_AXON = "COALESCE(axon, '') = '1'";
+const NUR_STANDARD = "COALESCE(axon, '') <> '1'";
+
+router.get('/api/admin/documents', async (req, res) => {
   try {
     const db = await getDb();
-    const result = db.exec('SELECT * FROM documents ORDER BY sort_order, name');
+    const art = req.query.art;
+    const filter = art === 'axon' ? `WHERE ${NUR_AXON}` : art === 'standard' ? `WHERE ${NUR_STANDARD}` : '';
+    const result = db.exec(`SELECT * FROM documents ${filter} ORDER BY sort_order, name`);
     res.json({ documents: resultToObjects(result) });
   } catch (err) {
     console.error('Admin get documents error:', err);
@@ -37,7 +43,7 @@ router.post('/api/admin/documents', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Keine Datei hochgeladen' });
 
-    const { name, category } = req.body;
+    const { name, category, axon } = req.body;
     const displayName = name || req.file.originalname;
     const ext = path.extname(req.file.originalname);
     const filename = req.file.originalname;
@@ -45,8 +51,8 @@ router.post('/api/admin/documents', upload.single('file'), async (req, res) => {
 
     const doc = await withDb((db) => {
       db.run(
-        'INSERT INTO documents (name, filename, file_path, category) VALUES (?, ?, ?, ?)',
-        [displayName, filename, '', category || null]
+        'INSERT INTO documents (name, filename, file_path, category, axon) VALUES (?, ?, ?, ?, ?)',
+        [displayName, filename, '', category || null, axon === '1' ? '1' : null]
       );
       const idResult = db.exec('SELECT last_insert_rowid() as id');
       const docId = idResult[0].values[0][0] as number;

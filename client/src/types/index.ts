@@ -27,6 +27,8 @@ export interface Document {
   active: boolean;
   sort_order: number;
   created_at: string;
+  /** '1' = AXON-Dokument (Datenpunkte axon_<n>), sonst normales Dokument. */
+  axon?: string | null;
 }
 
 export interface Contact {

@@ -122,6 +122,7 @@ export function initializeDatabase(db: Database): void {
     ['visitors', 'weather_enabled'],
     ['visitors', 'news_enabled'],
     ['visitors', 'axon_community'],
+    ['documents', 'axon'],
   ];
   for (const [table, column] of migrations) {
     try {

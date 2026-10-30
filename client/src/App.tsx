@@ -28,7 +28,9 @@ export default function App() {
       >
         <Route path="/" element={<Capture />} />
         <Route path="/besucher" element={<AdminVisitors />} />
-        <Route path="/dokumente" element={<AdminDocuments />} />
+        {/* Eigener key: sonst behielte React beim Wechsel die Liste der anderen Art. */}
+        <Route path="/dokumente" element={<AdminDocuments key="standard" art="standard" />} />
+        <Route path="/axon-dokumente" element={<AdminDocuments key="axon" art="axon" />} />
         <Route path="/kontakte" element={<AdminContacts />} />
         <Route path="/nutzer" element={<Nutzer />} />
         <Route path="/einstellungen" element={<AdminSettings />} />

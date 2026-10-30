@@ -95,7 +95,8 @@ router.put('/api/visitors/:id', async (req, res) => {
 router.get('/api/documents', async (_req, res) => {
   try {
     const db = await getDb();
-    const result = db.exec('SELECT * FROM documents WHERE active = 1 ORDER BY sort_order, name');
+    // Nur normale Dokumente: AXON-Dokumente werden in der Erfassung nicht zugewiesen.
+    const result = db.exec("SELECT * FROM documents WHERE active = 1 AND COALESCE(axon, '') <> '1' ORDER BY sort_order, name");
     res.json({ documents: resultToObjects(result) });
   } catch (err) {
     console.error('Get documents error:', err);

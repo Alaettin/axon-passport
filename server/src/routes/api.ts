@@ -45,9 +45,16 @@ function mimeFor(filePath: string): string {
     : 'application/octet-stream';
 }
 
-const ASSIGNED_DOCS_SQL = `SELECT d.id, d.name, d.category, d.file_path FROM documents d
+// Zwei Dokumentenarten in einer Tabelle: normale (document_<n>, Ticket doc_<n>) und
+// AXON-Dokumente (axon_<n>, Ticket axon_doc_<n>), jeweils eigene Zaehlung ab 1.
+const IST_AXON = "COALESCE(d.axon, '') = '1'";
+const assignedDocsSql = (axon: boolean) => `SELECT d.id, d.name, d.category, d.file_path FROM documents d
   JOIN visitor_documents vd ON d.id = vd.document_id
-  WHERE vd.visitor_id = ? ORDER BY d.sort_order, d.name`;
+  WHERE vd.visitor_id = ? AND ${axon ? IST_AXON : `NOT ${IST_AXON}`} ORDER BY d.sort_order, d.name`;
+const ARTEN = [
+  { axon: false, praefix: (n: number) => `document_${n}`, ticket: (n: number) => `doc_${n}`, label: 'Dokument' },
+  { axon: true, praefix: (n: number) => `axon_${n}`, ticket: (n: number) => `axon_doc_${n}`, label: 'AXON-Dokument' },
+];
 
 // 0. GET /health: anonym, 200 wenn die DB erreichbar ist
 router.get(`${API_BASE}/health`, async (_req, res) => {
@@ -107,15 +114,19 @@ router.get(`${API_BASE}/model`, async (_req, res) => {
       { id: 'business_card', name: 'Visitenkarte', type: 1 },
     ];
 
-    // Dynamic: documents as file + metadata properties
-    const docs = resultToObjects(db.exec('SELECT id, name FROM documents WHERE active = 1 ORDER BY sort_order, name'));
-    for (let i = 0; i < docs.length; i++) {
-      const n = i + 1;
-      const prefix = `document_${n}`;
-      const label = `Dokument ${n}`;
-      model.push({ id: `${prefix}_file`, name: `${label} - Datei`, type: 1 });
-      model.push({ id: `${prefix}_name`, name: `${label} - Anzeigename`, type: 0 });
-      model.push({ id: `${prefix}_category`, name: `${label} - Kategorie`, type: 0 });
+    // Dynamic: documents as file + metadata properties, normale und AXON-Dokumente getrennt gezaehlt
+    for (const art of ARTEN) {
+      const docs = resultToObjects(db.exec(
+        `SELECT d.id, d.name FROM documents d WHERE d.active = 1 AND ${art.axon ? IST_AXON : `NOT ${IST_AXON}`} ORDER BY d.sort_order, d.name`,
+      ));
+      for (let i = 0; i < docs.length; i++) {
+        const n = i + 1;
+        const prefix = art.praefix(n);
+        const label = `${art.label} ${n}`;
+        model.push({ id: `${prefix}_file`, name: `${label} - Datei`, type: 1 });
+        model.push({ id: `${prefix}_name`, name: `${label} - Anzeigename`, type: 0 });
+        model.push({ id: `${prefix}_category`, name: `${label} - Kategorie`, type: 0 });
+      }
     }
 
     // Dynamic: contacts as property groups
@@ -246,19 +257,21 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
       addProp('business_card', b64, { mimeType: 'image/jpeg', filename: 'business_card', needsResolve: false });
     }
 
-    // Assigned documents (file as ticket + metadata), numbered from 1
-    const assignedDocs = resultToObjects(db.exec(ASSIGNED_DOCS_SQL, [itemId]));
-    for (let i = 0; i < assignedDocs.length; i++) {
-      const doc = assignedDocs[i];
-      const n = i + 1;
-      const prefix = `document_${n}`;
-      addProp(`${prefix}_file`, `doc_${n}`, {
-        mimeType: mimeFor(doc.file_path as string),
-        filename: safeFilename(doc.name as string),
-        needsResolve: true,
-      });
-      addProp(`${prefix}_name`, doc.name as string | null);
-      addProp(`${prefix}_category`, doc.category as string | null);
+    // Assigned documents (file as ticket + metadata), je Art numbered from 1
+    for (const art of ARTEN) {
+      const assignedDocs = resultToObjects(db.exec(assignedDocsSql(art.axon), [itemId]));
+      for (let i = 0; i < assignedDocs.length; i++) {
+        const doc = assignedDocs[i];
+        const n = i + 1;
+        const prefix = art.praefix(n);
+        addProp(`${prefix}_file`, art.ticket(n), {
+          mimeType: mimeFor(doc.file_path as string),
+          filename: safeFilename(doc.name as string),
+          needsResolve: true,
+        });
+        addProp(`${prefix}_name`, doc.name as string | null);
+        addProp(`${prefix}_category`, doc.category as string | null);
+      }
     }
 
     // Assigned contacts (text properties + notes) — numbered from 1
@@ -350,25 +363,27 @@ router.post(`${API_BASE}/Product/:itemId/documents`, async (req, res) => {
       needsResolve: boolean;
     }[] = [];
 
-    // propertyId = ticket "doc_N" (value from /values call); mimeType + filename identical to /values
-    const assignedDocs = resultToObjects(db.exec(ASSIGNED_DOCS_SQL, [itemId]));
-    for (let i = 0; i < assignedDocs.length; i++) {
-      const doc = assignedDocs[i];
-      const ticket = `doc_${i + 1}`;
-      const filePath = doc.file_path as string;
-      if (!wantAll && !requestedIds.includes(ticket)) continue;
-      if (!filePath || !fs.existsSync(filePath)) {
-        console.warn(`Documents: file not found for ${ticket}: ${filePath}`);
-        continue;
+    // propertyId = ticket "doc_N" bzw. "axon_doc_N" (value from /values call); mimeType + filename identical to /values
+    for (const art of ARTEN) {
+      const assignedDocs = resultToObjects(db.exec(assignedDocsSql(art.axon), [itemId]));
+      for (let i = 0; i < assignedDocs.length; i++) {
+        const doc = assignedDocs[i];
+        const ticket = art.ticket(i + 1);
+        const filePath = doc.file_path as string;
+        if (!wantAll && !requestedIds.includes(ticket)) continue;
+        if (!filePath || !fs.existsSync(filePath)) {
+          console.warn(`Documents: file not found for ${ticket}: ${filePath}`);
+          continue;
+        }
+        results.push({
+          propertyId: ticket,
+          value: fs.readFileSync(filePath).toString('base64'),
+          valueLanguage: 'en',
+          mimeType: mimeFor(filePath),
+          filename: safeFilename(doc.name as string),
+          needsResolve: false,
+        });
       }
-      results.push({
-        propertyId: ticket,
-        value: fs.readFileSync(filePath).toString('base64'),
-        valueLanguage: 'en',
-        mimeType: mimeFor(filePath),
-        filename: safeFilename(doc.name as string),
-        needsResolve: false,
-      });
     }
 
     res.json(results);
