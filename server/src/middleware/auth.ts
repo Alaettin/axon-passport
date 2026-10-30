@@ -53,53 +53,6 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   next();
 }
 
-// Connector auth (Basic): credentials from CONNECTOR_USER / CONNECTOR_PASSWORD.
-// Read at request time (dotenv loads after module import). Disabled if both are empty.
-export function connectorAuthEnabled(): boolean {
-  return Boolean(process.env.CONNECTOR_USER || process.env.CONNECTOR_PASSWORD);
-}
-
-function safeEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a);
-  const bb = Buffer.from(b);
-  return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
-}
-
-export function requireConnectorAuth(req: Request, res: Response, next: NextFunction): void {
-  if (!connectorAuthEnabled()) {
-    next();
-    return;
-  }
-
-  const header = req.headers.authorization;
-  let ok = false;
-  if (header?.startsWith('Basic ')) {
-    const decoded = Buffer.from(header.substring(6), 'base64').toString('utf8');
-    const sep = decoded.indexOf(':');
-    if (sep >= 0) {
-      const userOk = safeEqual(decoded.substring(0, sep), process.env.CONNECTOR_USER || '');
-      const passOk = safeEqual(decoded.substring(sep + 1), process.env.CONNECTOR_PASSWORD || '');
-      ok = userOk && passOk;
-    }
-  }
-
-  if (!ok) {
-    res.set('WWW-Authenticate', 'Basic realm="connector"');
-    res.status(401).json({
-      messages: [{
-        messageType: 'Error',
-        text: 'Unauthorized',
-        code: 'UNAUTHORIZED',
-        correlationId: crypto.randomUUID(),
-        timestamp: new Date().toISOString(),
-      }],
-    });
-    return;
-  }
-
-  next();
-}
-
 // Auth routes (login, logout, me)
 export const authRouter = Router();
 

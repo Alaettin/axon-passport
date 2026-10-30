@@ -4,7 +4,6 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getDb } from '../db/index.js';
-import { requireConnectorAuth } from '../middleware/auth.js';
 import { getWeatherForAddress, extractCity } from '../services/weather.js';
 import { getNewsForCity } from '../services/news.js';
 
@@ -60,9 +59,6 @@ router.get(`${API_BASE}/health`, async (_req, res) => {
     fail(res, 500, 'Database unavailable', 'DB_UNAVAILABLE', err);
   }
 });
-
-// Alle weiteren Connector-Routen nur mit Basic Auth (falls konfiguriert)
-router.use(API_BASE, requireConnectorAuth);
 
 // 0b. GET /versions
 router.get(`${API_BASE}/versions`, (_req, res) => {

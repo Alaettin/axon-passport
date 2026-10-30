@@ -120,7 +120,7 @@ function Methode({ method }: { method: 'GET' | 'POST' }) {
   );
 }
 
-function EndpointCard({ endpoint, auth }: { endpoint: Endpoint; auth: string | null }) {
+function EndpointCard({ endpoint }: { endpoint: Endpoint }) {
   const [open, setOpen] = useState(false);
   const [itemId, setItemId] = useState('');
   const [body, setBody] = useState(endpoint.requestBody || '');
@@ -134,11 +134,9 @@ function EndpointCard({ endpoint, auth }: { endpoint: Endpoint; auth: string | n
     const url = API_BASE + path;
 
     try {
-      const headers: Record<string, string> = {};
-      if (auth) headers.Authorization = auth;
       const opts: RequestInit = endpoint.method === 'POST'
-        ? { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body }
-        : { headers };
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }
+        : {};
       const res = await fetch(url, opts);
       const text = await res.text();
       let formatted = text;
@@ -224,41 +222,27 @@ function EndpointCard({ endpoint, auth }: { endpoint: Endpoint; auth: string | n
 
 export default function ApiDocs() {
   const baseUrl = window.location.origin + API_BASE + '/';
-  const [user, setUser] = useState('');
-  const [pass, setPass] = useState('');
-  const auth = user || pass ? `Basic ${btoa(`${user}:${pass}`)}` : null;
 
   return (
     <>
       <div className="flex flex-col gap-2">
         <Ueberschrift>Connector-API</Ueberschrift>
         <p className="text-[15px] text-text-zweit">
-          DTI Connector, Spezifikation 1.0.0. Ist auf dem Server <code className="font-mono text-sm">CONNECTOR_USER</code> gesetzt,
-          verlangen alle Aufrufe außer <code className="font-mono text-sm">/health</code> Basic Auth.
+          DTI Connector, Spezifikation 1.0.0. Alle Endpunkte sind öffentlich, ohne Anmeldung.
         </p>
       </div>
 
-      <Flaeche className="grid gap-5 p-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-8">
+      <Flaeche className="p-6 sm:p-8">
         <Abschnitt titel="Basis-URL">
           <span className="min-w-0 break-all"><Monowert wert={baseUrl} /></span>
         </Abschnitt>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-2 text-[13px] font-semibold">
-            Benutzer (zum Testen)
-            <Feld value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />
-          </label>
-          <label className="flex flex-col gap-2 text-[13px] font-semibold">
-            Passwort
-            <Feld type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="off" />
-          </label>
-        </div>
       </Flaeche>
 
       <Flaeche>
         <h2 className="px-5 py-4 text-lg font-bold sm:px-6">Endpunkte</h2>
         <ul>
           {ENDPOINTS.map((ep) => (
-            <EndpointCard key={ep.path} endpoint={ep} auth={auth} />
+            <EndpointCard key={ep.path} endpoint={ep} />
           ))}
         </ul>
       </Flaeche>
