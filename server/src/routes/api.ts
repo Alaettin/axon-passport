@@ -56,6 +56,23 @@ const ARTEN = [
   { axon: true, praefix: (n: number) => `axon_${n}`, ticket: (n: number) => `axon_doc_${n}`, label: 'AXON-Dokument' },
 ];
 
+// Stammdaten aller Besucher mit AxonCommunity-Flag, bei jedem Besucher mitgeliefert als
+// axon_community_besucher_<feld>_<n>. Notizen bleiben draussen. Sortiert nach Erfassung,
+// damit die Nummern stabil bleiben, wenn neue Mitglieder dazukommen.
+const COMMUNITY_FELDER = [
+  { id: 'name', label: 'Name' },
+  { id: 'company', label: 'Firma' },
+  { id: 'position', label: 'Position' },
+  { id: 'email', label: 'E-Mail' },
+  { id: 'phone', label: 'Telefon' },
+  { id: 'website', label: 'Website' },
+  { id: 'address', label: 'Adresse' },
+  { id: 'created_at', label: 'Erfasst am' },
+];
+const COMMUNITY_SQL = `SELECT ${COMMUNITY_FELDER.map(f => f.id).join(', ')} FROM visitors
+  WHERE axon_community = '1' ORDER BY created_at, id`;
+const communityId = (feld: string, n: number) => `axon_community_besucher_${feld}_${n}`;
+
 // 0. GET /health: anonym, 200 wenn die DB erreichbar ist
 router.get(`${API_BASE}/health`, async (_req, res) => {
   try {
@@ -143,6 +160,14 @@ router.get(`${API_BASE}/model`, async (_req, res) => {
       model.push({ id: `${prefix}_website`, name: `${label} - Website`, type: 0 });
       model.push({ id: `${prefix}_linkedin`, name: `${label} - LinkedIn`, type: 0 });
       model.push({ id: `${prefix}_notes`, name: `${label} - Notizen`, type: 0 });
+    }
+
+    // Dynamic: AxonCommunity-Mitglieder
+    const mitglieder = resultToObjects(db.exec(COMMUNITY_SQL));
+    for (let i = 0; i < mitglieder.length; i++) {
+      for (const f of COMMUNITY_FELDER) {
+        model.push({ id: communityId(f.id, i + 1), name: `AxonCommunity-Besucher ${i + 1} - ${f.label}`, type: 0 });
+      }
     }
 
     // Weather properties
@@ -292,6 +317,14 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
       addProp(`${prefix}_website`, c.website as string | null);
       addProp(`${prefix}_linkedin`, c.linkedin as string | null);
       addProp(`${prefix}_notes`, c.notes as string | null);
+    }
+
+    // AxonCommunity-Mitglieder (bei jedem Besucher, ohne Notizen)
+    const mitglieder = resultToObjects(db.exec(COMMUNITY_SQL));
+    for (let i = 0; i < mitglieder.length; i++) {
+      for (const f of COMMUNITY_FELDER) {
+        addProp(communityId(f.id, i + 1), mitglieder[i][f.id] as string | null);
+      }
     }
 
     // Weather data (if enabled and address exists)
