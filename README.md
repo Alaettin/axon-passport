@@ -1,4 +1,6 @@
-# Neoception Passport
+# AXON Passport
+
+Repo `axon-passport` (früher `messeapp`, „HMI-App“, Neoception Passport).
 
 Mobile Web-App zur Erfassung von Besucherdaten auf Messen. Entwickelt für den Einsatz am Messestand auf Smartphones.
 

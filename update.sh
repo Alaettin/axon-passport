@@ -1,18 +1,22 @@
 #!/bin/bash
-# NeoPass Update Script — aktualisiert die App ohne Datenverlust
+# AXON Passport Update Script, aktualisiert die App ohne Datenverlust
 # Verwendung: ./update.sh
 
 set -e
 
-echo "=== NeoPass Update ==="
+echo "=== AXON Passport Update ==="
 
-# 1. Backup der Datenbank aus dem Docker Volume
-CONTAINER=$(docker compose ps -q messepass 2>/dev/null || echo "")
+# 1. Backup der Datenbank aus dem Docker Volume (bis Dezember 2026 hiess sie messepass.db)
+CONTAINER=$(docker compose ps -q axon-passport 2>/dev/null || echo "")
+if [ -z "$CONTAINER" ]; then
+    CONTAINER=$(docker compose ps -q messepass 2>/dev/null || echo "")
+fi
 if [ -n "$CONTAINER" ]; then
-    BACKUP="messepass-backup-$(date +%Y%m%d-%H%M%S).db"
-    docker cp "$CONTAINER:/data/db/messepass.db" "./$BACKUP" 2>/dev/null && \
+    BACKUP="axon-passport-backup-$(date +%Y%m%d-%H%M%S).db"
+    { docker cp "$CONTAINER:/data/db/axon-passport.db" "./$BACKUP" 2>/dev/null || \
+      docker cp "$CONTAINER:/data/db/messepass.db" "./$BACKUP" 2>/dev/null; } && \
         echo "Backup erstellt: $BACKUP" || \
-        echo "Keine bestehende DB gefunden — erster Start."
+        echo "Keine bestehende DB gefunden, erster Start."
 fi
 
 # 2. Code aktualisieren
@@ -26,6 +30,6 @@ docker compose up -d --build
 
 echo ""
 echo "=== Update abgeschlossen ==="
-echo "WICHTIG: Niemals 'docker compose down -v' verwenden — das löscht alle Daten!"
+echo "WICHTIG: Niemals 'docker compose down -v' verwenden, das loescht alle Daten!"
 echo ""
 docker compose ps

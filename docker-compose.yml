@@ -1,13 +1,16 @@
 services:
-  messepass:
+  axon-passport:
     build: .
     ports:
       - "3000:3000"
     volumes:
-      - messepass-data:/data
+      - axon-passport-data:/data
     env_file:
       - .env
     restart: unless-stopped
 
 volumes:
-  messepass-data:
+  axon-passport-data:
+    # Bestehendes Volume aus der Zeit als messeapp. Ohne festen Namen legt Compose ein
+    # neues, leeres Volume an und alle Besucher waeren weg.
+    name: messeapp_messepass-data

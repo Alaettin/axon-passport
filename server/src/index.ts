@@ -90,5 +90,5 @@ process.on('unhandledRejection', (reason) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`NeoPass server running on port ${PORT}`);
+  console.log(`AXON Passport server running on port ${PORT}`);
 });

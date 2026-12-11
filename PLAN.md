@@ -1,5 +1,7 @@
 # Digitaler Messe-Pass — Projektplan
 
+> Historischer Plan vom April 2026. Die App heißt seit Dezember 2026 **AXON Passport** (Repo `axon-passport`), Stand ist der Code.
+
 ## Vision
 
 Mobile Web-Applikation zur Erfassung von Besucherdaten auf Messen. Die Daten werden strukturiert gespeichert und über eine API im Connector-Muster für externe Systeme (z.B. Besucher-Ansicht, AAS) bereitgestellt.

@@ -1,7 +1,7 @@
 @echo off
-title NeoPass
+title AXON Passport
 cd /d "%~dp0"
-set DB_PATH=./data/db/messepass.db
+set DB_PATH=./data/db/axon-passport.db
 if not exist "node_modules" (
     echo Installing dependencies...
     npm install

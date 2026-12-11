@@ -3,7 +3,10 @@ import path from 'path';
 import fs from 'fs';
 import { initializeDatabase } from './schema.js';
 
-const dbPath = process.env.DB_PATH || path.join('/data', 'db', 'messepass.db');
+const dbPath = process.env.DB_PATH || path.join('/data', 'db', 'axon-passport.db');
+// Bis Dezember 2026 hiess die Datei messepass.db. Ohne Uebernahme wuerde getDb still eine
+// leere DB anlegen und speichern, die Besucher waeren unsichtbar.
+const legacyDbPath = path.join(path.dirname(dbPath), 'messepass.db');
 
 let db: Database;
 
@@ -35,6 +38,11 @@ export async function getDb(): Promise<Database> {
   if (db) return db;
 
   const SQL = await initSqlJs();
+
+  if (!fs.existsSync(dbPath) && fs.existsSync(legacyDbPath)) {
+    fs.renameSync(legacyDbPath, dbPath);
+    console.log(`Datenbank uebernommen: ${legacyDbPath} -> ${dbPath}`);
+  }
 
   if (fs.existsSync(dbPath)) {
     const buffer = fs.readFileSync(dbPath);

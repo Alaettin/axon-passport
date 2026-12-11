@@ -1,4 +1,4 @@
-# Passport (messeapp), Digitaler Messe-Pass
+# AXON Passport (axon-passport, früher messeapp), Digitaler Messe-Pass
 
 ## Projekt
 
@@ -28,7 +28,7 @@ Mobile Web-App zur Erfassung von Besucherdaten auf Messen (Neoception). 4-Schrit
 ## Projektstruktur
 
 ```
-messeapp/
+axon-passport/
   client/src/
     bausteine/           # Knopf, Feld, Flaeche, Tabelle, Dialog, Schrittanzeige (aus NAMUR)
     layout/Rahmen.tsx    # Kopfzeile mit Reitern
@@ -43,7 +43,7 @@ messeapp/
     services/            # ocr.ts, avatar.ts
     db/                  # schema.ts, index.ts
     index.ts             # Express Entry
-  /data/db/              # messepass.db (Docker Volume)
+  /data/db/              # axon-passport.db (Docker Volume; alte messepass.db wird beim Start übernommen)
   /data/storage/         # avatars/, business-cards/, documents/
 ```
 
