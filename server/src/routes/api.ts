@@ -129,6 +129,7 @@ router.get(`${API_BASE}/model`, async (_req, res) => {
       { id: 'created_at', name: 'Erfasst am', type: 0 },
       { id: 'avatar', name: 'Avatar', type: 1 },
       { id: 'business_card', name: 'Visitenkarte', type: 1 },
+      { id: 'axon_community', name: 'AxonCommunity', type: 0 },
     ];
 
     // Dynamic: documents as file + metadata properties, normale und AXON-Dokumente getrennt gezaehlt
@@ -267,6 +268,8 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
     addProp('address', visitor.address as string | null);
     addProp('notes', visitor.notes as string | null);
     addProp('created_at', visitor.created_at as string | null);
+    // Immer geliefert, auch false; gleiche Auswertung wie im Hierarchie-Endpunkt.
+    addProp('axon_community', String(visitor.axon_community) === '1' ? 'true' : 'false');
 
     // Avatar (image → inline Base64)
     const avatarPath = path.join('/data/storage/avatars', `${itemId}.png`);
