@@ -4,7 +4,7 @@ import type { SqlValue } from 'sql.js';
 import fs from 'fs';
 import path from 'path';
 import { getDb, withDb } from '../db/index.js';
-import { PLAETZE, PLATZ, freierPlatz } from '../db/plaetze.js';
+import { PLAETZE, PLATZ, freierPlatz, verdichten } from '../db/plaetze.js';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50_000_000 } });
@@ -111,6 +111,7 @@ router.delete('/api/admin/documents/:id', async (req, res) => {
       const docs = resultToObjects(db.exec('SELECT * FROM documents WHERE id = ?', [req.params.id]));
       if (docs.length === 0) return null;
       db.run('DELETE FROM documents WHERE id = ?', [req.params.id]);
+      verdichten(db, PLATZ.axonDokument);
       return docs[0];
     });
 
@@ -267,6 +268,8 @@ router.put('/api/admin/visitors/:id', async (req, res) => {
          community, index,
          req.params.id]
       );
+      // Haken entfernt: die folgenden Mitglieder ruecken nach, damit keine Luecke bleibt.
+      if (community === '0') verdichten(db, PLATZ.community);
       return { status: 200 as const, visitor: resultToObjects(db.exec('SELECT * FROM visitors WHERE id = ?', [req.params.id]))[0] };
     });
 
@@ -285,6 +288,7 @@ router.delete('/api/admin/visitors/:id', async (req, res) => {
 
     await withDb((db) => {
       db.run('DELETE FROM visitors WHERE id = ?', [id]);
+      verdichten(db, PLATZ.community);
     });
 
     // Delete files (non-critical, don't fail the request)

@@ -1,5 +1,5 @@
 import type { Database } from 'sql.js';
-import { PLATZ, freierPlatz } from './plaetze.js';
+import { PLATZ, freierPlatz, verdichten } from './plaetze.js';
 
 export function initializeDatabase(db: Database): void {
   db.run(`
@@ -148,6 +148,7 @@ export function initializeDatabase(db: Database): void {
     [PLATZ.axonDokument, "SELECT id FROM documents WHERE COALESCE(axon, '') = '1' AND axon_index IS NULL ORDER BY sort_order, name"],
   ];
   for (const [platz, sql] of ohneIndex) {
+    verdichten(db, platz);
     const result = db.exec(sql);
     for (const [id] of result.length > 0 ? result[0].values : []) {
       const n = freierPlatz(db, platz);

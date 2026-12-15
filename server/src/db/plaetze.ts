@@ -1,7 +1,8 @@
 import type { Database } from 'sql.js';
 
-// Feste Plaetze fuer AxonCommunity-Mitglieder und AXON-Dokumente. Jeder Eintrag behaelt seinen
-// Index, damit die Zuordnung in Axon Core nicht bei jedem neuen Eintrag verrutscht.
+// Feste Plaetze fuer AxonCommunity-Mitglieder und AXON-Dokumente: /model liefert immer alle,
+// damit in Axon Core nicht nachgemappt werden muss. Belegt sind immer 1..n ohne Luecke:
+// neue Eintraege kommen ans Ende, nach dem Entfernen ruecken die folgenden nach (verdichten).
 export const PLAETZE = 50;
 
 export const PLATZ = {
@@ -17,4 +18,11 @@ export function freierPlatz(db: Database, platz: (typeof PLATZ)[keyof typeof PLA
     if (!belegt.has(n)) return n;
   }
   return null;
+}
+
+/** Nummeriert die belegten Plaetze in ihrer bisherigen Reihenfolge lueckenlos 1..n neu. */
+export function verdichten(db: Database, platz: (typeof PLATZ)[keyof typeof PLATZ]): void {
+  const result = db.exec(`SELECT id FROM ${platz.tabelle} WHERE ${platz.spalte} IS NOT NULL ORDER BY ${platz.spalte}, id`);
+  const ids = result.length > 0 ? result[0].values.map(r => r[0]) : [];
+  ids.forEach((id, i) => db.run(`UPDATE ${platz.tabelle} SET ${platz.spalte} = ? WHERE id = ?`, [i + 1, id]));
 }
