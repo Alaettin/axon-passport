@@ -1,4 +1,5 @@
 import type { Database } from 'sql.js';
+import { PLATZ, freierPlatz } from './plaetze.js';
 
 export function initializeDatabase(db: Database): void {
   db.run(`
@@ -129,6 +130,29 @@ export function initializeDatabase(db: Database): void {
       db.run(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
     } catch {
       // Column already exists, ignore
+    }
+  }
+
+  // Feste Plaetze (Index 1..50) fuer AxonCommunity-Mitglieder und AXON-Dokumente
+  for (const { tabelle, spalte } of Object.values(PLATZ)) {
+    try {
+      db.run(`ALTER TABLE ${tabelle} ADD COLUMN ${spalte} INTEGER`);
+    } catch {
+      // Column already exists, ignore
+    }
+  }
+  // Bestand ohne Index belegen, in der Reihenfolge der frueheren Durchzaehlung, damit
+  // vorhandene Zuordnungen in Axon Core weiter stimmen.
+  const ohneIndex: [(typeof PLATZ)[keyof typeof PLATZ], string][] = [
+    [PLATZ.community, "SELECT id FROM visitors WHERE axon_community = '1' AND axon_community_index IS NULL ORDER BY created_at, id"],
+    [PLATZ.axonDokument, "SELECT id FROM documents WHERE COALESCE(axon, '') = '1' AND axon_index IS NULL ORDER BY sort_order, name"],
+  ];
+  for (const [platz, sql] of ohneIndex) {
+    const result = db.exec(sql);
+    for (const [id] of result.length > 0 ? result[0].values : []) {
+      const n = freierPlatz(db, platz);
+      if (n === null) break;
+      db.run(`UPDATE ${platz.tabelle} SET ${platz.spalte} = ? WHERE id = ?`, [n, id]);
     }
   }
 

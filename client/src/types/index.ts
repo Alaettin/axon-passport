@@ -14,6 +14,8 @@ export interface Visitor {
   weather_enabled: string | number | null;
   news_enabled: string | number | null;
   axon_community: string | number | null;
+  /** Fester Platz 1..50 als AxonCommunity-Mitglied (axon_community_besucher_<feld>_<n>), sonst null. */
+  axon_community_index?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -29,6 +31,8 @@ export interface Document {
   created_at: string;
   /** '1' = AXON-Dokument (Datenpunkte axon_<n>), sonst normales Dokument. */
   axon?: string | null;
+  /** Fester Platz 1..50 eines AXON-Dokuments (axon_<n>), sonst null. */
+  axon_index?: number | null;
 }
 
 export interface Contact {

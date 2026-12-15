@@ -4,6 +4,7 @@ import type { SqlValue } from 'sql.js';
 import fs from 'fs';
 import path from 'path';
 import { getDb, withDb } from '../db/index.js';
+import { PLAETZE, PLATZ, freierPlatz } from '../db/plaetze.js';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50_000_000 } });
@@ -31,7 +32,8 @@ router.get('/api/admin/documents', async (req, res) => {
     const db = await getDb();
     const art = req.query.art;
     const filter = art === 'axon' ? `WHERE ${NUR_AXON}` : art === 'standard' ? `WHERE ${NUR_STANDARD}` : '';
-    const result = db.exec(`SELECT * FROM documents ${filter} ORDER BY sort_order, name`);
+    const order = art === 'axon' ? 'axon_index, sort_order, name' : 'sort_order, name';
+    const result = db.exec(`SELECT * FROM documents ${filter} ORDER BY ${order}`);
     res.json({ documents: resultToObjects(result) });
   } catch (err) {
     console.error('Admin get documents error:', err);
@@ -49,10 +51,14 @@ router.post('/api/admin/documents', upload.single('file'), async (req, res) => {
     const filename = req.file.originalname;
     const fileBuffer = req.file.buffer;
 
+    const istAxon = axon === '1';
     const doc = await withDb((db) => {
+      // AXON-Dokumente bekommen einen festen Platz; ohne freien Platz wird nichts geschrieben.
+      const index = istAxon ? freierPlatz(db, PLATZ.axonDokument) : null;
+      if (istAxon && index === null) return null;
       db.run(
-        'INSERT INTO documents (name, filename, file_path, category, axon) VALUES (?, ?, ?, ?, ?)',
-        [displayName, filename, '', category || null, axon === '1' ? '1' : null]
+        'INSERT INTO documents (name, filename, file_path, category, axon, axon_index) VALUES (?, ?, ?, ?, ?, ?)',
+        [displayName, filename, '', category || null, istAxon ? '1' : null, index]
       );
       const idResult = db.exec('SELECT last_insert_rowid() as id');
       const docId = idResult[0].values[0][0] as number;
@@ -64,6 +70,7 @@ router.post('/api/admin/documents', upload.single('file'), async (req, res) => {
       return resultToObjects(db.exec('SELECT * FROM documents WHERE id = ?', [docId]))[0];
     });
 
+    if (!doc) return res.status(409).json({ error: `Alle ${PLAETZE} AXON-Dokument-Plätze sind belegt.` });
     res.status(201).json(doc);
   } catch (err) {
     console.error('Admin create document error:', err);
@@ -233,26 +240,39 @@ router.put('/api/admin/visitors/:id', async (req, res) => {
   try {
     const { name, company, position, address, email, phone, website, notes, weather_enabled, news_enabled, axon_community } = req.body;
 
-    const visitor = await withDb((db) => {
+    const community = flag(axon_community, false);
+    const ergebnis = await withDb((db) => {
+      const vorher = resultToObjects(db.exec('SELECT axon_community_index FROM visitors WHERE id = ?', [req.params.id]))[0];
+      if (!vorher) return { status: 404 as const };
+
+      // Fester Platz: beim Setzen des Hakens der kleinste freie, beim Entfernen frei.
+      let index = (vorher.axon_community_index as number | null) ?? null;
+      if (community === '0') index = null;
+      else if (index === null) {
+        index = freierPlatz(db, PLATZ.community);
+        if (index === null) return { status: 409 as const };
+      }
+
       db.run(
         `UPDATE visitors SET
           name = ?, company = ?, position = ?, address = ?,
           email = ?, phone = ?, website = ?, notes = ?,
-          weather_enabled = ?, news_enabled = ?, axon_community = ?,
+          weather_enabled = ?, news_enabled = ?, axon_community = ?, axon_community_index = ?,
           updated_at = datetime('now')
         WHERE id = ?`,
         [name ?? null, company ?? null, position ?? null, address ?? null,
          email ?? null, phone ?? null, website ?? null, notes ?? null,
          flag(weather_enabled, true),
          flag(news_enabled, true),
-         flag(axon_community, false),
+         community, index,
          req.params.id]
       );
-      return resultToObjects(db.exec('SELECT * FROM visitors WHERE id = ?', [req.params.id]))[0];
+      return { status: 200 as const, visitor: resultToObjects(db.exec('SELECT * FROM visitors WHERE id = ?', [req.params.id]))[0] };
     });
 
-    if (!visitor) return res.status(404).json({ error: 'Besucher nicht gefunden' });
-    res.json(visitor);
+    if (ergebnis.status === 404) return res.status(404).json({ error: 'Besucher nicht gefunden' });
+    if (ergebnis.status === 409) return res.status(409).json({ error: `Alle ${PLAETZE} AxonCommunity-Plätze sind belegt.` });
+    res.json(ergebnis.visitor);
   } catch (err) {
     console.error('Admin update visitor error:', err);
     res.status(500).json({ error: 'Internal server error' });

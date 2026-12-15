@@ -14,6 +14,7 @@ import type { Document } from '../../types';
 export default function AdminDocuments({ art = 'standard' }: { art?: 'standard' | 'axon' }) {
   const axon = art === 'axon';
   const wort = axon ? 'AXON-Dokument' : 'Dokument';
+  const PLAETZE = 50;
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -72,7 +73,8 @@ export default function AdminDocuments({ art = 'standard' }: { art?: 'standard' 
       await loadDocuments();
     } catch (err) {
       console.error(err);
-      setError(editingId ? 'Fehler beim Speichern.' : 'Fehler beim Hochladen.');
+      // Volle Plaetze meldet der Server mit eigener Meldung (409).
+      setError(err instanceof Error && err.message ? err.message : editingId ? 'Fehler beim Speichern.' : 'Fehler beim Hochladen.');
     } finally {
       setSaving(false);
     }
@@ -105,7 +107,14 @@ export default function AdminDocuments({ art = 'standard' }: { art?: 'standard' 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Ueberschrift>{wort}e</Ueberschrift>
+        <div className="flex flex-col gap-1">
+          <Ueberschrift>{wort}e</Ueberschrift>
+          {axon && !loading && (
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase tabular-nums">
+              {documents.length} von {PLAETZE} Plätzen belegt
+            </span>
+          )}
+        </div>
         <Knopf onClick={() => { resetForm(); setShowForm(!showForm); }}>{wort} hochladen</Knopf>
       </div>
 
@@ -156,7 +165,7 @@ export default function AdminDocuments({ art = 'standard' }: { art?: 'standard' 
           <table className="w-full border-collapse text-sm max-sm:block sm:min-w-[680px]">
             <thead className="max-sm:hidden">
               <tr>
-                <Kopfzelle className="sm:w-14">Nr.</Kopfzelle>
+                <Kopfzelle className="sm:w-14">{axon ? 'Index' : 'Nr.'}</Kopfzelle>
                 <Kopfzelle>Name</Kopfzelle>
                 <Kopfzelle>Kategorie</Kopfzelle>
                 <Kopfzelle>Status</Kopfzelle>
@@ -166,7 +175,10 @@ export default function AdminDocuments({ art = 'standard' }: { art?: 'standard' 
             <tbody className="max-sm:block">
               {documents.map((doc, index) => (
                 <Reihe key={doc.id}>
-                  <Zelle titel="Nr." className="font-mono text-xs text-text-hinweis">{index + 1}</Zelle>
+                  {/* AXON: fester Platz im Connector (axon_<n>), sonst laufende Nummer */}
+                  <Zelle titel={axon ? 'Index' : 'Nr.'} className="font-mono text-xs text-text-hinweis">
+                    {axon ? (doc.axon_index ?? '–') : index + 1}
+                  </Zelle>
                   <Zelle>
                     <span className="flex flex-col gap-0.5">
                       <span className="font-semibold">{doc.name}</span>

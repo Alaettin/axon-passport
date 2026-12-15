@@ -56,7 +56,7 @@ const ENDPOINTS: Endpoint[] = [
     method: 'GET',
     path: '/model',
     summary: 'Datenmodell',
-    description: 'Alle Eigenschaften: Besucher, Dokumente (document_<n>), AXON-Dokumente (axon_<n>, eigene Zählung), Ansprechpartner, AxonCommunity-Mitglieder (axon_community_besucher_<feld>_<n>, eine Gruppe je Besucher mit AxonCommunity-Haken), Wetter, News. Typ 0 = Eigenschaft, Typ 1 = Dokument.',
+    description: 'Alle Eigenschaften: Besucher, Dokumente (document_<n>), AXON-Dokumente (axon_<n>, immer 50 feste Plätze), Ansprechpartner, AxonCommunity-Mitglieder (axon_community_besucher_<feld>_<n>, immer 50 feste Plätze), Wetter, News. Typ 0 = Eigenschaft, Typ 1 = Dokument.',
     responseExample: '[\n  { "id": "name", "name": "Name", "type": 0 },\n  { "id": "avatar", "name": "Avatar", "type": 1 },\n  { "id": "document_1_file", "name": "Dokument 1 - Datei", "type": 1 },\n  { "id": "axon_1_file", "name": "AXON-Dokument 1 - Datei", "type": 1 },\n  { "id": "contact_1_name", "name": "Ansprechpartner 1 - Name", "type": 0 },\n  { "id": "axon_community_besucher_name_1", "name": "AxonCommunity-Besucher 1 - Name", "type": 0 }\n]',
   },
   {
@@ -72,7 +72,7 @@ const ENDPOINTS: Endpoint[] = [
     method: 'POST',
     path: '/Product/{itemId}/values',
     summary: 'Werte eines Besuchers',
-    description: 'Leere Listen oder null liefern alle Werte. Bilder kommen direkt als Base64, Dokumente als Ticket mit needsResolve: true, eingelöst über /documents. axon_community meldet "true" oder "false", je nach AxonCommunity-Haken. Jeder Besucher liefert zusätzlich die Stammdaten aller AxonCommunity-Mitglieder ohne Notizen (axon_community_besucher_<feld>_<n>, Felder name, company, position, email, phone, website, address, created_at; n nach Erfassungszeit).',
+    description: 'Leere Listen oder null liefern alle Werte. Bilder kommen direkt als Base64, Dokumente als Ticket mit needsResolve: true, eingelöst über /documents. axon_community meldet "true" oder "false", je nach AxonCommunity-Haken. Jeder Besucher liefert zusätzlich die Stammdaten aller AxonCommunity-Mitglieder ohne Notizen (axon_community_besucher_<feld>_<n>, Felder name, company, position, email, phone, website, address, created_at; n ist der feste Index 1 bis 50 des Mitglieds). AXON-Dokumente stehen an ihrem festen Index (axon_<n>, Ticket axon_doc_<n>), freie Plätze fehlen in der Antwort.',
     responseExample: '[\n  {\n    "propertyId": "name",\n    "value": "Max Mustermann",\n    "valueLanguage": "en",\n    "needsResolve": false\n  },\n  {\n    "propertyId": "avatar",\n    "value": "iVBORw0KGgo…",\n    "valueLanguage": "en",\n    "mimeType": "image/png",\n    "filename": "avatar",\n    "needsResolve": false\n  },\n  {\n    "propertyId": "document_1_file",\n    "value": "doc_1",\n    "valueLanguage": "en",\n    "mimeType": "application/pdf",\n    "filename": "Produktkatalog_2025",\n    "needsResolve": true\n  },\n  {\n    "propertyId": "axon_1_file",\n    "value": "axon_doc_1",\n    "valueLanguage": "en",\n    "mimeType": "application/pdf",\n    "filename": "AXON_Datenblatt",\n    "needsResolve": true\n  }\n]',
     errorExample: { status: '404', body: RESULT_404 },
     paramInput: true,

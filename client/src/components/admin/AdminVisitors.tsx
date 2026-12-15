@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
-  Eingabe, Feld, Fehlerhinweis, Flaeche, Knopf, Kopfzelle, Monowert, Reihe, Tabellenflaeche, Ueberschrift, Zelle, Zustand,
+  cn, Eingabe, Feld, Fehlerhinweis, Flaeche, Knopf, Kopfzelle, Monowert, Reihe, Tabellenflaeche, Ueberschrift, Zelle, Zustand,
 } from '../../bausteine/basis';
 import { Auswahlliste } from '../../bausteine/auswahl';
 import { Blaetterleiste, useBlaettern } from '../../bausteine/blaettern';
@@ -8,6 +8,10 @@ import { Rueckfrage } from '../../bausteine/dialog';
 import { Symbolknopf, Symbolreihe } from '../../bausteine/symbole';
 import { api } from '../../services/api';
 import type { Visitor, VisitorFull, Document, Contact } from '../../types';
+
+const PLAETZE = 50;
+
+const istMitglied = (v: Partial<Pick<Visitor, 'axon_community'>>) => String(v.axon_community) === '1';
 
 const FELDER = [
   'name', 'company', 'position', 'address', 'email', 'phone', 'website', 'notes',
@@ -50,7 +54,12 @@ export default function AdminVisitors() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const { seite, zuSeite, sichtbar, gesamt } = useBlaettern(visitors);
+  const [nurCommunity, setNurCommunity] = useState(false);
+  // Im Community-Filter nach festem Index, damit die Liste die Platzbelegung zeigt.
+  const gefiltert = nurCommunity
+    ? visitors.filter(istMitglied).sort((a, b) => (a.axon_community_index ?? 999) - (b.axon_community_index ?? 999))
+    : visitors;
+  const { seite, zuSeite, sichtbar, gesamt } = useBlaettern(gefiltert);
 
   useEffect(() => { loadVisitors(); }, []);
 
@@ -125,7 +134,7 @@ export default function AdminVisitors() {
       setSaved(true);
     } catch (err) {
       console.error(err);
-      setError('Fehler beim Speichern.');
+      setError(err instanceof Error && err.message ? err.message : 'Fehler beim Speichern.');
     } finally {
       setSaving(false);
     }
@@ -251,7 +260,14 @@ export default function AdminVisitors() {
             an={editData.axon_community === '1' || editData.axon_community === 1}
             aufWechsel={(an) => setEditData(prev => ({ ...prev, axon_community: an ? '1' : '0' }))}
             titel="AxonCommunity"
-            text="Ebene 1 meldet AxonCommunity statt Asset"
+            text={
+              'Ebene 1 meldet AxonCommunity statt Asset' + (
+                !istMitglied(editData) ? ''
+                  : istMitglied(selectedVisitor) && selectedVisitor.axon_community_index
+                    ? ` · Index ${selectedVisitor.axon_community_index} von ${PLAETZE}`
+                    : ' · Index wird beim Speichern vergeben'
+              )
+            }
           />
         </Flaeche>
 
@@ -266,7 +282,14 @@ export default function AdminVisitors() {
         {/* AXON-Dokumente: nur hier zuweisbar, nicht in der Erfassung. Gleiche Auswahl, eigene Liste. */}
         <Auswahlliste
           titel="AXON-Dokumente"
-          punkte={allDocuments.filter(d => d.active && d.axon === '1').map(d => ({ id: d.id, titel: d.name, unter: d.category ?? undefined }))}
+          punkte={allDocuments
+            .filter(d => d.active && d.axon === '1')
+            .sort((a, b) => (a.axon_index ?? 999) - (b.axon_index ?? 999))
+            .map(d => ({
+              id: d.id,
+              titel: d.name,
+              unter: [d.axon_index ? `Index ${d.axon_index}` : null, d.category].filter(Boolean).join(' · ') || undefined,
+            }))}
           gewaehlt={new Set([...selectedDocIds].filter(id => allDocuments.some(d => d.id === id && d.axon === '1')))}
           aufWechsel={toggleDoc}
           leerText="Keine aktiven AXON-Dokumente."
@@ -312,7 +335,8 @@ export default function AdminVisitors() {
         <Ueberschrift>Besucher</Ueberschrift>
         {!loading && (
           <span className="text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase tabular-nums">
-            {visitors.length} {visitors.length === 1 ? 'Eintrag' : 'Einträge'}
+            {gefiltert.length} {gefiltert.length === 1 ? 'Eintrag' : 'Einträge'}
+            {nurCommunity && ` · ${gefiltert.length} von ${PLAETZE} Plätzen belegt`}
           </span>
         )}
       </div>
@@ -330,16 +354,38 @@ export default function AdminVisitors() {
         <Knopf type="submit" art="rand">Suchen</Knopf>
       </form>
 
+      {/* Filter auf die geladene Liste, wie die Segment-Umschalter in der Erfassung. */}
+      <div role="group" aria-label="Besucher filtern" className="flex self-start rounded-full border border-linie-feld bg-flaeche p-1">
+        {([
+          [false, 'Alle'],
+          [true, 'Nur AxonCommunity'],
+        ] as const).map(([wert, text]) => (
+          <button
+            key={text}
+            type="button"
+            aria-pressed={nurCommunity === wert}
+            onClick={() => { setNurCommunity(wert); zuSeite(1); }}
+            className={cn(
+              'h-9 rounded-full px-5 text-sm font-semibold transition-colors',
+              nurCommunity === wert ? 'bg-text text-white' : 'text-text-hinweis hover:text-text',
+            )}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+
       <Zustand
         laedt={loading}
         fehler={null}
-        leer={visitors.length === 0}
-        leerText={search ? 'Keine Besucher gefunden.' : 'Noch keine Besucher erfasst.'}
+        leer={gefiltert.length === 0}
+        leerText={search ? 'Keine Besucher gefunden.' : nurCommunity ? 'Keine AxonCommunity-Mitglieder.' : 'Noch keine Besucher erfasst.'}
       >
         <Tabellenflaeche>
           <table className="w-full border-collapse text-sm max-sm:block sm:min-w-[720px]">
             <thead className="max-sm:hidden">
               <tr>
+                <Kopfzelle className="sm:w-16">Index</Kopfzelle>
                 <Kopfzelle>Besucher</Kopfzelle>
                 <Kopfzelle>Firma</Kopfzelle>
                 <Kopfzelle>E-Mail</Kopfzelle>
@@ -350,6 +396,9 @@ export default function AdminVisitors() {
             <tbody className="max-sm:block">
               {sichtbar.map(v => (
                 <Reihe key={v.id} className="sm:hover:bg-grund">
+                  <Zelle titel="Index" className="font-mono text-xs text-text-hinweis tabular-nums">
+                    {istMitglied(v) && v.axon_community_index ? v.axon_community_index : '–'}
+                  </Zelle>
                   <Zelle>
                     <button type="button" onClick={() => openDetail(v.id)} className="flex min-w-0 items-center gap-3 text-left">
                       {v.avatar_path ? (

@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getDb } from '../db/index.js';
+import { PLAETZE } from '../db/plaetze.js';
 import { getWeatherForAddress, extractCity } from '../services/weather.js';
 import { getNewsForCity } from '../services/news.js';
 
@@ -46,19 +47,27 @@ function mimeFor(filePath: string): string {
 }
 
 // Zwei Dokumentenarten in einer Tabelle: normale (document_<n>, Ticket doc_<n>) und
-// AXON-Dokumente (axon_<n>, Ticket axon_doc_<n>), jeweils eigene Zaehlung ab 1.
+// AXON-Dokumente (axon_<n>, Ticket axon_doc_<n>). Normale werden je Besucher ab 1 durchgezaehlt,
+// AXON-Dokumente tragen ihren festen Platz axon_index (1..PLAETZE).
 const IST_AXON = "COALESCE(d.axon, '') = '1'";
-const assignedDocsSql = (axon: boolean) => `SELECT d.id, d.name, d.category, d.file_path FROM documents d
+const assignedDocsSql = (axon: boolean) => `SELECT d.id, d.name, d.category, d.file_path, d.axon_index FROM documents d
   JOIN visitor_documents vd ON d.id = vd.document_id
-  WHERE vd.visitor_id = ? AND ${axon ? IST_AXON : `NOT ${IST_AXON}`} ORDER BY d.sort_order, d.name`;
+  WHERE vd.visitor_id = ? AND ${axon ? `${IST_AXON} AND d.axon_index IS NOT NULL` : `NOT ${IST_AXON}`}
+  ORDER BY d.sort_order, d.name`;
 const ARTEN = [
-  { axon: false, praefix: (n: number) => `document_${n}`, ticket: (n: number) => `doc_${n}`, label: 'Dokument' },
-  { axon: true, praefix: (n: number) => `axon_${n}`, ticket: (n: number) => `axon_doc_${n}`, label: 'AXON-Dokument' },
+  {
+    axon: false, praefix: (n: number) => `document_${n}`, ticket: (n: number) => `doc_${n}`, label: 'Dokument',
+    nummer: (_doc: Record<string, unknown>, i: number) => i + 1,
+  },
+  {
+    axon: true, praefix: (n: number) => `axon_${n}`, ticket: (n: number) => `axon_doc_${n}`, label: 'AXON-Dokument',
+    nummer: (doc: Record<string, unknown>) => Number(doc.axon_index),
+  },
 ];
 
 // Stammdaten aller Besucher mit AxonCommunity-Flag, bei jedem Besucher mitgeliefert als
-// axon_community_besucher_<feld>_<n>. Notizen bleiben draussen. Sortiert nach Erfassung,
-// damit die Nummern stabil bleiben, wenn neue Mitglieder dazukommen.
+// axon_community_besucher_<feld>_<n>. Notizen bleiben draussen. n ist der feste Platz
+// axon_community_index, damit die Nummern stabil bleiben, wenn Mitglieder dazukommen oder gehen.
 const COMMUNITY_FELDER = [
   { id: 'name', label: 'Name' },
   { id: 'company', label: 'Firma' },
@@ -69,8 +78,8 @@ const COMMUNITY_FELDER = [
   { id: 'address', label: 'Adresse' },
   { id: 'created_at', label: 'Erfasst am' },
 ];
-const COMMUNITY_SQL = `SELECT ${COMMUNITY_FELDER.map(f => f.id).join(', ')} FROM visitors
-  WHERE axon_community = '1' ORDER BY created_at, id`;
+const COMMUNITY_SQL = `SELECT axon_community_index, ${COMMUNITY_FELDER.map(f => f.id).join(', ')} FROM visitors
+  WHERE axon_community = '1' AND axon_community_index IS NOT NULL ORDER BY axon_community_index`;
 const communityId = (feld: string, n: number) => `axon_community_besucher_${feld}_${n}`;
 
 // 0. GET /health: anonym, 200 wenn die DB erreichbar ist
@@ -132,13 +141,11 @@ router.get(`${API_BASE}/model`, async (_req, res) => {
       { id: 'axon_community', name: 'AxonCommunity', type: 0 },
     ];
 
-    // Dynamic: documents as file + metadata properties, normale und AXON-Dokumente getrennt gezaehlt
+    // Documents as file + metadata properties: normale nach Bestand, AXON-Dokumente immer alle Plaetze
+    const anzahlNormal = Number(db.exec(`SELECT COUNT(*) FROM documents d WHERE d.active = 1 AND NOT ${IST_AXON}`)[0].values[0][0]);
     for (const art of ARTEN) {
-      const docs = resultToObjects(db.exec(
-        `SELECT d.id, d.name FROM documents d WHERE d.active = 1 AND ${art.axon ? IST_AXON : `NOT ${IST_AXON}`} ORDER BY d.sort_order, d.name`,
-      ));
-      for (let i = 0; i < docs.length; i++) {
-        const n = i + 1;
+      const anzahl = art.axon ? PLAETZE : anzahlNormal;
+      for (let n = 1; n <= anzahl; n++) {
         const prefix = art.praefix(n);
         const label = `${art.label} ${n}`;
         model.push({ id: `${prefix}_file`, name: `${label} - Datei`, type: 1 });
@@ -163,11 +170,10 @@ router.get(`${API_BASE}/model`, async (_req, res) => {
       model.push({ id: `${prefix}_notes`, name: `${label} - Notizen`, type: 0 });
     }
 
-    // Dynamic: AxonCommunity-Mitglieder
-    const mitglieder = resultToObjects(db.exec(COMMUNITY_SQL));
-    for (let i = 0; i < mitglieder.length; i++) {
+    // AxonCommunity-Mitglieder: immer alle Plaetze, damit die Zuordnung in Axon Core fest bleibt
+    for (let n = 1; n <= PLAETZE; n++) {
       for (const f of COMMUNITY_FELDER) {
-        model.push({ id: communityId(f.id, i + 1), name: `AxonCommunity-Besucher ${i + 1} - ${f.label}`, type: 0 });
+        model.push({ id: communityId(f.id, n), name: `AxonCommunity-Besucher ${n} - ${f.label}`, type: 0 });
       }
     }
 
@@ -285,12 +291,12 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
       addProp('business_card', b64, { mimeType: 'image/jpeg', filename: 'business_card', needsResolve: false });
     }
 
-    // Assigned documents (file as ticket + metadata), je Art numbered from 1
+    // Assigned documents (file as ticket + metadata), Nummer je Art (laufend bzw. fester Platz)
     for (const art of ARTEN) {
       const assignedDocs = resultToObjects(db.exec(assignedDocsSql(art.axon), [itemId]));
       for (let i = 0; i < assignedDocs.length; i++) {
         const doc = assignedDocs[i];
-        const n = i + 1;
+        const n = art.nummer(doc, i);
         const prefix = art.praefix(n);
         addProp(`${prefix}_file`, art.ticket(n), {
           mimeType: mimeFor(doc.file_path as string),
@@ -323,10 +329,9 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
     }
 
     // AxonCommunity-Mitglieder (bei jedem Besucher, ohne Notizen)
-    const mitglieder = resultToObjects(db.exec(COMMUNITY_SQL));
-    for (let i = 0; i < mitglieder.length; i++) {
+    for (const m of resultToObjects(db.exec(COMMUNITY_SQL))) {
       for (const f of COMMUNITY_FELDER) {
-        addProp(communityId(f.id, i + 1), mitglieder[i][f.id] as string | null);
+        addProp(communityId(f.id, Number(m.axon_community_index)), m[f.id] as string | null);
       }
     }
 
@@ -404,7 +409,7 @@ router.post(`${API_BASE}/Product/:itemId/documents`, async (req, res) => {
       const assignedDocs = resultToObjects(db.exec(assignedDocsSql(art.axon), [itemId]));
       for (let i = 0; i < assignedDocs.length; i++) {
         const doc = assignedDocs[i];
-        const ticket = art.ticket(i + 1);
+        const ticket = art.ticket(art.nummer(doc, i));
         const filePath = doc.file_path as string;
         if (!wantAll && !requestedIds.includes(ticket)) continue;
         if (!filePath || !fs.existsSync(filePath)) {
