@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import type { Database } from 'sql.js';
 import { getDb } from '../db/index.js';
 import { PLAETZE } from '../db/plaetze.js';
 import { getWeatherForAddress, extractCity } from '../services/weather.js';
@@ -47,13 +48,21 @@ function mimeFor(filePath: string): string {
 }
 
 // Zwei Dokumentenarten in einer Tabelle: normale (document_<n>, Ticket doc_<n>) und
-// AXON-Dokumente (axon_<n>, Ticket axon_doc_<n>). Normale werden je Besucher ab 1 durchgezaehlt,
-// AXON-Dokumente tragen ihren festen Platz axon_index (1..PLAETZE).
+// AXON-Dokumente (axon_<n>, Ticket axon_doc_<n>). Normale sind je Besucher zugewiesen und ab 1
+// durchgezaehlt. AXON-Dokumente gehen alle an jedes AxonCommunity-Mitglied, an ihrem festen
+// Platz axon_index (nur aktive haben einen); Nicht-Mitglieder bekommen keine.
 const IST_AXON = "COALESCE(d.axon, '') = '1'";
-const assignedDocsSql = (axon: boolean) => `SELECT d.id, d.name, d.category, d.file_path, d.axon_index FROM documents d
-  JOIN visitor_documents vd ON d.id = vd.document_id
-  WHERE vd.visitor_id = ? AND ${axon ? `${IST_AXON} AND d.axon_index IS NOT NULL` : `NOT ${IST_AXON}`}
-  ORDER BY d.sort_order, d.name`;
+function dokumenteFuer(db: Database, axon: boolean, itemId: string): Record<string, unknown>[] {
+  if (!axon) {
+    return resultToObjects(db.exec(`SELECT d.id, d.name, d.category, d.file_path FROM documents d
+      JOIN visitor_documents vd ON d.id = vd.document_id
+      WHERE vd.visitor_id = ? AND NOT ${IST_AXON} ORDER BY d.sort_order, d.name`, [itemId]));
+  }
+  const mitglied = db.exec("SELECT 1 FROM visitors WHERE id = ? AND axon_community = '1'", [itemId]).length > 0;
+  if (!mitglied) return [];
+  return resultToObjects(db.exec(`SELECT d.id, d.name, d.category, d.file_path, d.axon_index FROM documents d
+    WHERE ${IST_AXON} AND d.axon_index IS NOT NULL ORDER BY d.axon_index`));
+}
 const ARTEN = [
   {
     axon: false, praefix: (n: number) => `document_${n}`, ticket: (n: number) => `doc_${n}`, label: 'Dokument',
@@ -293,7 +302,7 @@ router.post(`${API_BASE}/Product/:itemId/values`, async (req, res) => {
 
     // Assigned documents (file as ticket + metadata), Nummer je Art (laufend bzw. fester Platz)
     for (const art of ARTEN) {
-      const assignedDocs = resultToObjects(db.exec(assignedDocsSql(art.axon), [itemId]));
+      const assignedDocs = dokumenteFuer(db, art.axon, itemId);
       for (let i = 0; i < assignedDocs.length; i++) {
         const doc = assignedDocs[i];
         const n = art.nummer(doc, i);
@@ -406,7 +415,7 @@ router.post(`${API_BASE}/Product/:itemId/documents`, async (req, res) => {
 
     // propertyId = ticket "doc_N" bzw. "axon_doc_N" (value from /values call); mimeType + filename identical to /values
     for (const art of ARTEN) {
-      const assignedDocs = resultToObjects(db.exec(assignedDocsSql(art.axon), [itemId]));
+      const assignedDocs = dokumenteFuer(db, art.axon, itemId);
       for (let i = 0; i < assignedDocs.length; i++) {
         const doc = assignedDocs[i];
         const ticket = art.ticket(art.nummer(doc, i));

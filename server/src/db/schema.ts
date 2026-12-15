@@ -145,8 +145,10 @@ export function initializeDatabase(db: Database): void {
   // vorhandene Zuordnungen in Axon Core weiter stimmen.
   const ohneIndex: [(typeof PLATZ)[keyof typeof PLATZ], string][] = [
     [PLATZ.community, "SELECT id FROM visitors WHERE axon_community = '1' AND axon_community_index IS NULL ORDER BY created_at, id"],
-    [PLATZ.axonDokument, "SELECT id FROM documents WHERE COALESCE(axon, '') = '1' AND axon_index IS NULL ORDER BY sort_order, name"],
+    [PLATZ.axonDokument, "SELECT id FROM documents WHERE COALESCE(axon, '') = '1' AND active = 1 AND axon_index IS NULL ORDER BY sort_order, name"],
   ];
+  // Nur aktive AXON-Dokumente belegen einen Platz.
+  db.run("UPDATE documents SET axon_index = NULL WHERE axon_index IS NOT NULL AND (COALESCE(axon, '') <> '1' OR active <> 1)");
   for (const [platz, sql] of ohneIndex) {
     verdichten(db, platz);
     const result = db.exec(sql);

@@ -279,21 +279,15 @@ export default function AdminVisitors() {
           leerText="Keine aktiven Dokumente."
         />
 
-        {/* AXON-Dokumente: nur hier zuweisbar, nicht in der Erfassung. Gleiche Auswahl, eigene Liste. */}
-        <Auswahlliste
-          titel="AXON-Dokumente"
-          punkte={allDocuments
-            .filter(d => d.active && d.axon === '1')
-            .sort((a, b) => (a.axon_index ?? 999) - (b.axon_index ?? 999))
-            .map(d => ({
-              id: d.id,
-              titel: d.name,
-              unter: [d.axon_index ? `Index ${d.axon_index}` : null, d.category].filter(Boolean).join(' · ') || undefined,
-            }))}
-          gewaehlt={new Set([...selectedDocIds].filter(id => allDocuments.some(d => d.id === id && d.axon === '1')))}
-          aufWechsel={toggleDoc}
-          leerText="Keine aktiven AXON-Dokumente."
-        />
+        {/* AXON-Dokumente werden nicht zugewiesen: alle aktiven gehen an jedes AxonCommunity-Mitglied. */}
+        <Flaeche>
+          <h2 className="px-6 py-4 text-lg font-bold sm:px-8">AXON-Dokumente</h2>
+          <p className="border-t border-linie px-6 py-4 text-[13px] text-text-hinweis sm:px-8">
+            {istMitglied(editData)
+              ? `Alle aktiven AXON-Dokumente gehen an diesen Besucher (${allDocuments.filter(d => d.axon === '1' && d.axon_index).length} Stück).`
+              : 'Gehen automatisch an alle AxonCommunity-Mitglieder. Dieser Besucher ist kein Mitglied.'}
+          </p>
+        </Flaeche>
 
         <Auswahlliste
           titel="Ansprechpartner"

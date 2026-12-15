@@ -111,7 +111,7 @@ export default function AdminDocuments({ art = 'standard' }: { art?: 'standard' 
           <Ueberschrift>{wort}e</Ueberschrift>
           {axon && !loading && (
             <span className="text-[11px] font-semibold tracking-[0.08em] text-text-hinweis uppercase tabular-nums">
-              {documents.length} von {PLAETZE} Plätzen belegt
+              {documents.filter(d => d.axon_index).length} von {PLAETZE} Plätzen belegt · gehen an alle AxonCommunity-Mitglieder
             </span>
           )}
         </div>

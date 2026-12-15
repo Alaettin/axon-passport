@@ -32,7 +32,7 @@ router.get('/api/admin/documents', async (req, res) => {
     const db = await getDb();
     const art = req.query.art;
     const filter = art === 'axon' ? `WHERE ${NUR_AXON}` : art === 'standard' ? `WHERE ${NUR_STANDARD}` : '';
-    const order = art === 'axon' ? 'axon_index, sort_order, name' : 'sort_order, name';
+    const order = art === 'axon' ? 'axon_index IS NULL, axon_index, sort_order, name' : 'sort_order, name';
     const result = db.exec(`SELECT * FROM documents ${filter} ORDER BY ${order}`);
     res.json({ documents: resultToObjects(result) });
   } catch (err) {
@@ -92,13 +92,28 @@ router.put('/api/admin/documents/:id', async (req, res) => {
 
     values.push(req.params.id);
 
-    const doc = await withDb((db) => {
+    const ergebnis = await withDb((db) => {
+      const vorher = resultToObjects(db.exec('SELECT axon, axon_index FROM documents WHERE id = ?', [req.params.id]))[0];
+      if (!vorher) return { status: 404 as const };
+      // AXON-Dokumente: nur aktive belegen einen Platz. Aktivieren haengt ans Ende an,
+      // Deaktivieren gibt den Platz frei und die folgenden ruecken nach.
+      const istAxon = vorher.axon === '1';
+      if (istAxon && active !== undefined && active && vorher.axon_index == null) {
+        const n = freierPlatz(db, PLATZ.axonDokument);
+        if (n === null) return { status: 409 as const };
+        fields.push('axon_index = ?'); values.splice(values.length - 1, 0, n);
+      }
+      if (istAxon && active !== undefined && !active) {
+        fields.push('axon_index = NULL');
+      }
       db.run(`UPDATE documents SET ${fields.join(', ')} WHERE id = ?`, values);
-      return resultToObjects(db.exec('SELECT * FROM documents WHERE id = ?', [req.params.id]))[0];
+      if (istAxon) verdichten(db, PLATZ.axonDokument);
+      return { status: 200 as const, doc: resultToObjects(db.exec('SELECT * FROM documents WHERE id = ?', [req.params.id]))[0] };
     });
 
-    if (!doc) return res.status(404).json({ error: 'Dokument nicht gefunden' });
-    res.json(doc);
+    if (ergebnis.status === 404) return res.status(404).json({ error: 'Dokument nicht gefunden' });
+    if (ergebnis.status === 409) return res.status(409).json({ error: `Alle ${PLAETZE} AXON-Dokument-Plätze sind belegt.` });
+    res.json(ergebnis.doc);
   } catch (err) {
     console.error('Admin update document error:', err);
     res.status(500).json({ error: 'Internal server error' });
